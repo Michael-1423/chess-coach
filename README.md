@@ -1,0 +1,133 @@
+# Chess Coach
+
+A fork of [tintins-chess-analysis](https://github.com/Chess-analysis-mcp/tintins-chess-analysis)
+that adds the full **chess.com move taxonomy** and a **Game Report** card.
+
+> **Most of this codebase is not mine.** It is Dmitri Demler's project, MIT licensed. This fork
+> adds the two features below on top. For everything else — the puzzle trainer, the Lichess and
+> Chess.com integration, the MCP server, the whole review board — see
+> [the original repo](https://github.com/Chess-analysis-mcp/tintins-chess-analysis).
+
+## What this fork adds
+
+**1. Full 10-label move taxonomy.** Upstream graded moves on 5 labels. This fork implements the
+complete chess.com set, with colours and glyphs to match:
+
+| Label | Glyph | Meaning |
+|---|---|---|
+| Brilliant | `!!` | Best move that sacrifices material and still wins |
+| Great | `!` | The only move that holds the advantage |
+| Best | `★` | Engine's top choice |
+| Excellent | `✓` | Nearly as good as best |
+| Good | `✓` | Solid, no real loss |
+| Book | `📖` | Known opening theory |
+| Inaccuracy | `?!` | Small concession |
+| Mistake | `?` | Clear error |
+| Blunder | `??` | Game-changing error |
+| Miss | `✗` | Failed to punish the opponent's error |
+
+**2. Game Report card.** Both sides, all ten labels, accuracy per side. Click any count to jump to
+that move. Upstream only counted the reviewed player's flagged moves; this covers the whole game.
+
+### How classification works
+
+Move quality is judged on **win-probability loss**, not raw centipawns — a 100cp swing matters
+enormously at move 10 and barely at all when you're already lost.
+
+```
+win% = 50 + 50 * (2 / (1 + exp(-0.00368208 * cp)) - 1)
+```
+
+Special labels layer on top, in this precedence order:
+
+1. **Book** — resulting position is in the opening book. Does *not* override a real error: a book
+   move that loses genuine win% is still graded as one.
+2. **Brilliant** — best move, sacrifices ≥2 points of material, still leaves you winning.
+3. **Great** — best move, and the engine's second choice loses ≥9 win%.
+4. **Best** — played the engine's top move.
+5. **Excellent** — win% drop under 2.
+6. **Miss** — opponent just erred, you were winning, and you let ≥5 win% slip.
+7. **Blunder / Mistake / Inaccuracy** — descending win%-drop thresholds, scaled to your rating.
+8. **Good** — everything else.
+
+The "great" test needs a second engine line, so analysis runs with `multipv=2`. That costs roughly
+1.3–1.5× the engine time and is what makes "only move" detection possible.
+
+## Setup
+
+Requires **Python 3.11+** and **Stockfish**.
+
+```bash
+git clone https://github.com/Michael-1423/chess-coach.git
+cd chess-coach
+
+# Engine
+brew install stockfish          # macOS
+sudo apt install stockfish      # Debian/Ubuntu
+
+# Python deps
+curl -LsSf https://astral.sh/uv/install.sh | sh
+uv venv && uv pip install -r requirements.txt
+```
+
+Or run the bundled installer, which does all of the above:
+
+```bash
+./install.sh
+```
+
+### Local LLM (optional)
+
+The engine review works with no LLM at all. For the AI coach and chat, install
+[Ollama](https://ollama.com) and pull a model:
+
+```bash
+ollama pull gemma3:12b
+```
+
+Point the app at it in the in-app **Settings** panel, or via env:
+
+```bash
+export CHESS_LOCAL_LLM_BASE_URL=http://localhost:11434
+export CHESS_LOCAL_LLM_MODEL=gemma3:12b
+```
+
+Any OpenAI-compatible endpoint works (Ollama, LM Studio, vLLM, a hosted provider with an API key).
+
+> **Reasoning models:** models that emit chain-of-thought (Gemma, DeepSeek-R1, QwQ) write to a
+> separate `reasoning` field. The app doesn't cap `max_tokens`, so they work — but if you set a low
+> limit yourself you'll get empty responses.
+
+### Run
+
+```bash
+.venv/bin/python scripts/run_web.py --serve
+```
+
+Open <http://127.0.0.1:8765>. Paste a PGN, or enter your Lichess/Chess.com username.
+
+To analyse a file up front (optional third arg is your Elo, which tunes mistake thresholds):
+
+```bash
+.venv/bin/python scripts/run_web.py game.pgn white
+```
+
+> **Start it this way, not with bare `uvicorn`.** Saved settings are only loaded by
+> `scripts/run_web.py` and `server/mcp_server.py`. Starting via `create_app()` skips
+> `settings.apply_saved()`, so your LLM config is ignored and you'll get a misleading
+> "install the Claude CLI" error. Tracked in
+> [#1](https://github.com/Michael-1423/chess-coach/issues/1).
+
+## Tests
+
+```bash
+.venv/bin/python -m pytest tests
+```
+
+## Licence
+
+MIT — see [LICENSE](LICENSE). Original copyright (c) 2026 Dmitri Demler is retained, as the
+licence requires.
+
+Stockfish is invoked as a separate binary and is not linked or redistributed here. `python-chess`
+is GPL-3.0.
