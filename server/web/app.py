@@ -59,7 +59,14 @@ def _authority_host(value: str) -> str:
 
 
 def _is_local_host(host: str) -> bool:
+    host = host.strip().lower()  # Host/Origin values are case-insensitive
     if host in _LOCAL_HOSTNAMES:
+        return True
+    # RFC 6761 reserves the .localhost TLD to mean loopback, and macOS/Windows/Linux resolvers
+    # honour it natively — so `chesscoach.localhost` reaches 127.0.0.1 with no /etc/hosts entry.
+    # It is exactly as trustworthy as the literal "localhost": only the machine's own resolver can
+    # map it, so it can't be used for DNS rebinding.
+    if host == "localhost" or host.endswith(".localhost"):
         return True
     try:
         return ipaddress.ip_address(host).is_loopback

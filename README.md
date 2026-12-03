@@ -127,6 +127,34 @@ To analyse a file up front (optional third arg is your Elo, which tunes mistake 
 > "install the Claude CLI" error. Tracked in
 > [#1](https://github.com/Michael-1423/chess-coach/issues/1).
 
+### A friendlier URL than `127.0.0.1`
+
+`127.0.0.1:8765` is hard to remember, so the app also answers to **<http://chesscoach.localhost:8765>**
+— no `/etc/hosts` edit, no sudo, nothing to install. RFC 6761 reserves the `.localhost` TLD to mean
+loopback, and macOS, Windows and Linux resolvers all honour it natively, so `chesscoach.localhost`
+reaches 127.0.0.1 on its own. Any name under it works (`board.localhost`, `a.b.localhost`), and the
+dashboard is at <http://chesscoach.localhost:8765/dashboard.html>.
+
+A bare `http://chesscoach:8765` (no `.localhost`) needs a hosts entry, because `chesscoach` is not a
+real TLD and nothing resolves it. If you want the short name, add one line:
+
+```bash
+echo '127.0.0.1 chesscoach' | sudo tee -a /etc/hosts     # macOS / Linux
+```
+
+```powershell
+# Windows (elevated PowerShell)
+Add-Content C:\Windows\System32\drivers\etc\hosts "127.0.0.1 chesscoach"
+```
+
+The Host/Origin guard accepts `localhost`, anything under `.localhost`, loopback IPs, this machine's
+LAN address and hostname, and whatever you list in `CHESS_TRUSTED_HOSTS`. A bare `chesscoach` from
+`/etc/hosts` is **not** in that list — add it explicitly if you go that route:
+
+```bash
+CHESS_TRUSTED_HOSTS=chesscoach .venv/bin/python scripts/run_web.py --serve
+```
+
 ## Docker
 
 The image bundles the board, Stockfish and the Python deps, so the only thing left to supply is an
