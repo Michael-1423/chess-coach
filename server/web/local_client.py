@@ -10,12 +10,18 @@ import ipaddress
 
 from starlette.requests import Request
 
+from server import config
+
 # Starlette's TestClient reports this as the client host; treat it as local like the Host guard in
 # app.py treats "testserver".
 _TEST_CLIENT = "testclient"
 
 
 def is_local_client(request: Request) -> bool:
+    if config.TRUST_ALL_CLIENTS:
+        # Docker / single-user container: the host's browser arrives via the bridge gateway, so
+        # "loopback" can never be true. See config.TRUST_ALL_CLIENTS for the trade-off.
+        return True
     host = request.client.host if request.client else ""
     if host == _TEST_CLIENT:
         return True

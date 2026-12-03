@@ -92,7 +92,11 @@ def _is_own_host(host: str) -> bool:
     if bound and host == _authority_host(bound):
         return True
     name = socket.gethostname().lower()
-    return host in (name, name.removesuffix(".local") + ".local")
+    if host in (name, name.removesuffix(".local") + ".local"):
+        return True
+    # Explicit opt-in (CHESS_TRUSTED_HOSTS) for a proxy / container / tunnel name the user serves
+    # the board on. Checked last so the built-in names always win.
+    return host in config.TRUSTED_HOSTS
 
 
 def _network_guard(request: Request) -> PlainTextResponse | None:

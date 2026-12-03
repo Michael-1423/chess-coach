@@ -1,0 +1,42 @@
+# Chess Coach in Docker, with the AI running on your machine (Ollama / LM Studio) rather than in
+# the container.
+#
+#   docker compose up --build
+#   open http://127.0.0.1:8765
+#
+# Then in Settings -> AI set the URL to http://host.docker.internal:11434 (Ollama's default port;
+# use your own if you changed it) and press "Detect models".
+services:
+  chess-coach:
+    build: .
+    image: chess-coach
+    container_name: chess-coach
+    ports:
+      # Loopback only. Publishing to 0.0.0.0 would expose the board — and the saved API keys in
+      # settings.json — to everyone on your network, because the image sets
+      # CHESS_TRUST_ALL_CLIENTS=1 (see the Dockerfile).
+      - "127.0.0.1:8765:8765"
+    volumes:
+      # History, analysis cache, coaching profile and settings.json survive `docker compose down`.
+      - chess-data:/data
+    extra_hosts:
+      # Makes host.docker.internal resolve on Linux too (Docker Desktop provides it already).
+      # This is what lets the container reach an Ollama / LM Studio server on your machine.
+      - "host.docker.internal:host-gateway"
+    environment:
+      # Optional: pre-seed the AI endpoint so the first launch needs no Settings visit. Leave the
+      # model blank to pick one in the UI, or set both. Any OpenAI-compatible server works.
+      # CHESS_LOCAL_LLM_BASE_URL: "http://host.docker.internal:11434"
+      # CHESS_LOCAL_LLM_MODEL: "gemma3:12b"
+      # Optional: a hosted provider instead of a local one (OpenRouter, Groq, Together, ...).
+      # CHESS_LOCAL_LLM_BASE_URL: "https://openrouter.ai/api/v1"
+      # CHESS_LOCAL_LLM_MODEL: "google/gemma-3-27b-it"
+      # CHESS_LOCAL_LLM_API_KEY: "sk-or-v1-..."
+      # Optional: your chess.com / Lichess handles, so the board auto-loads your latest game.
+      # CHESS_CHESSCOM_USERNAME: "your-chesscom-handle"
+      # CHESS_USERNAME: "your-lichess-handle"
+      TZ: "${TZ:-UTC}"
+    restart: unless-stopped
+
+volumes:
+  chess-data:

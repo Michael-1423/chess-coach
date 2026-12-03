@@ -1,0 +1,29 @@
+# Keep the build context small and the image free of host state.
+.git/
+.github/
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+tests/
+example_pgns/
+docs/
+assets/
+node_modules/
+*.log
+.DS_Store
+# Never bake a developer's settings.json (it can hold API keys) or game history into an image.
+settings.json
+history/
+analysis-cache/
+profiles/
+engine/
+puzzles/state.json

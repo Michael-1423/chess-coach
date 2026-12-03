@@ -118,6 +118,51 @@ To analyse a file up front (optional third arg is your Elo, which tunes mistake 
 > "install the Claude CLI" error. Tracked in
 > [#1](https://github.com/Michael-1423/chess-coach/issues/1).
 
+## Docker
+
+The image bundles the board, Stockfish and the Python deps, so the only thing left to supply is an
+AI endpoint (and even that is optional — engine review works without one).
+
+```bash
+docker compose up --build      # or: docker build -t chess-coach .
+```
+
+Open <http://127.0.0.1:8765>. History, the analysis cache and `settings.json` live on the
+`chess-data` volume, so they survive `docker compose down`.
+
+### Pointing the container at an AI
+
+The AI layer is **plug-and-play**: it speaks the OpenAI-compatible
+`POST /v1/chat/completions` API, so any of these work with no code change —
+
+| Server | Base URL to enter in Settings |
+|---|---|
+| Ollama on your machine | `http://host.docker.internal:11434` |
+| LM Studio on your machine | `http://host.docker.internal:1234` |
+| llama.cpp `server` | `http://host.docker.internal:8080` |
+| LiteLLM proxy | `http://host.docker.internal:4000` |
+| OpenRouter / Groq / Together | `https://openrouter.ai/api/v1` + your API key |
+
+A bare host, a `/v1` base, or a full `.../chat/completions` URL are all accepted, and the key can be
+sent as `Authorization: Bearer`, Azure's `api-key`, or any header name you choose. Set it in the
+**Settings** panel, or pre-seed it with `CHESS_LOCAL_LLM_BASE_URL` / `CHESS_LOCAL_LLM_MODEL` /
+`CHESS_LOCAL_LLM_API_KEY` (see `docker-compose.yml`).
+
+> **`localhost` inside the container is the container, not your Mac.** A model server running on
+> your machine is reachable at **`host.docker.internal`** — that is the one thing to change from the
+> non-Docker setup. `docker-compose.yml` already adds the `host-gateway` mapping so this also works
+> on Linux. If your model server runs in its own container, put both on one Docker network and use
+> the service name instead.
+
+### Why the port is published to `127.0.0.1`
+
+The image sets `CHESS_TRUST_ALL_CLIENTS=1`, because a browser on your machine reaches the container
+through the Docker bridge — its peer address is the gateway, never loopback, so the app would
+otherwise demand a pairing scan on every launch. That flag turns off the pairing key and the
+Host/Origin guard, so **only publish the port to loopback** (as both commands above do). Publishing
+to `0.0.0.0` would hand the board, your game history and your saved API keys to anyone on your
+network. If you do want LAN access, drop the flag and use the app's own 📱 Phone pairing instead.
+
 ## Tests
 
 ```bash

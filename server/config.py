@@ -453,6 +453,26 @@ WEB_OPEN: bool = os.environ.get("CHESS_WEB_OPEN", "1") != "0"
 # (the Settings panel's "Allow other devices on my network to connect" option saves "0.0.0.0").
 WILDCARD_HOSTS = ("0.0.0.0", "::")
 
+# Extra hostnames to accept in the Host/Origin guard, comma-separated (CHESS_TRUSTED_HOSTS).
+# Needed when the board runs behind a proxy or in a container: the browser then sends the *public*
+# name (e.g. "chess.example.com", or "localhost" when a published port is opened as
+# http://localhost:8765), which is neither loopback nor this machine's own name, so the guard would
+# 403 every request. Only add names you actually serve the board on — each one widens the set of
+# Host headers a DNS-rebinding page could use.
+TRUSTED_HOSTS: tuple[str, ...] = tuple(
+    h.strip().lower()
+    for h in os.environ.get("CHESS_TRUSTED_HOSTS", "").split(",")
+    if h.strip()
+)
+
+# Treat EVERY client as "this computer" (CHESS_TRUST_ALL_CLIENTS=1). Off by default: it turns off
+# the pairing key and the Host/Origin guard, so anyone who can reach the port gets the board, the
+# game history and the saved API keys. It exists for the Docker image, where the browser on the host
+# reaches the container through the Docker bridge — the peer address is the gateway, never loopback,
+# so the app would otherwise demand a pairing scan for a single-user local container. Only use it
+# when the port is published to loopback (docker-compose.yml does exactly that).
+TRUST_ALL_CLIENTS: bool = os.environ.get("CHESS_TRUST_ALL_CLIENTS", "0") == "1"
+
 
 def normalize_web_host(value: object) -> str | None:
     """Clean a bind address from settings.json or the Settings API.
