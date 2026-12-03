@@ -44,6 +44,16 @@ let bestArrows = [];
 let threatArrowOn = false;
 let threatArrows = [];
 const THREAT_DEPTH = 16; // one fixed-depth probe is enough for "what's the threat?"
+// Top-3 engine lines for the position on the board (the panel under the graph). Kept separate
+// from bestArrows because the arrows deliberately drop alternatives that are far behind, while
+// the panel should always show all three. `linesFen` guards against rendering a stale result.
+let engineLines = [];
+let linesFen = null;
+let linesDepth = null;
+let linesBusy = false;
+// The line currently being played out on the board, if any: { pv, ply, baseFen }. Clicking a
+// line row steps through it; any other navigation clears it.
+let linePreview = null;
 let searchGen = 0; // bumped on every position change to invalidate in-flight searches
 const SEARCH_DEPTHS = [14, 18, 22]; // escalating precision; arrows update after each
 const SEARCH_MAX_MS = 5000; // stop deepening after this, even if more depth is available
@@ -225,6 +235,7 @@ function renderBoard() {
   });
   drawArrows();
   renderClocks();
+  renderLines();
 }
 
 // --- clocks -------------------------------------------------------------------------------------
@@ -278,6 +289,103 @@ function renderClocks() {
   // Flag any side under a minute; that's the state worth noticing when reviewing.
   top.classList.toggle("low", topSecs != null && topSecs < 60);
   bottom.classList.toggle("low", botSecs != null && botSecs < 60);
+}
+
+// --- top-3 engine lines ---------------------------------------------------
+// The panel is a straight read of `engineLines`, which deepenBestMoves() fills from the same
+// /api/best-moves response that drives the arrows. Rendering is cheap and idempotent, so it's
+// safe to call on every position change.
+function renderLines() {
+  const panel = $("lines-panel");
+  const list = $("lines-list");
+  if (!panel || !list) return;
+  // Puzzle mode has its own rail and no game to analyse.
+  if (puzzleMode) {
+    panel.hidden = true;
+    return;
+  }
+  panel.hidden = false;
+
+  const depthEl = $("lines-depth");
+  if (depthEl) {
+    depthEl.textContent = linesDepth ? `depth ${linesDepth}` : "";
+  }
+
+  if (!engineLines.length) {
+    // Distinguish "still thinking" from "nothing to show" so the panel never looks broken.
+    list.innerHTML = `<li class="line-row line-empty">${
+      linesBusy ? "Thinking…" : "No engine lines for this position."
+    }</li>`;
+    return;
+  }
+
+  const best = engineLines[0].win_percent;
+  list.innerHTML = engineLines
+    .map((ln, i) => {
+      const pv = (ln.pv || []).slice(0, 8);
+      // The first move is the one you'd actually play, so it gets the emphasis; the rest of the
+      // variation is context and stays muted.
+      const first = pv.length ? `<b class="line-move">${escapeHtml(String(pv[0]))}</b>` : "";
+      const rest = pv.length > 1 ? ` ${escapeHtml(pv.slice(1).join(" "))}` : "";
+      // Same win%-drop colouring the arrows use, so the two views agree.
+      const delta = best - ln.win_percent;
+      const cls = i === 0 ? "best" : delta > 12 ? "far" : delta > 5 ? "mid" : "near";
+      const active = linePreview && linePreview.index === i ? " active" : "";
+      return `<li class="line-row ${cls}${active}" data-line="${i}" role="button" tabindex="0"
+        title="Play this line out on the board">
+        <span class="line-rank">${i + 1}</span>
+        <span class="line-pv">${first}${rest}</span>
+        <span class="line-eval">${escapeHtml(String(ln.eval ?? ""))}</span>
+      </li>`;
+    })
+    .join("");
+}
+
+// Play a line out on the board, one ply per click, so the user can see where it goes. Reuses the
+// explore machinery: the board leaves the game line and the verdict banner explains the position.
+function previewLine(index) {
+  const ln = engineLines[index];
+  if (!ln || !ln.pv || !ln.pv.length) return;
+  // Clicking the same line again advances it; clicking a different line starts it over.
+  const same = linePreview && linePreview.index === index;
+  const ply = same ? linePreview.ply + 1 : 1;
+  if (ply > ln.pv.length) {
+    clearLinePreview();
+    return;
+  }
+  if (!same) {
+    // Anchor on the position currently shown, so the line is played from where the user is.
+    linePreview = { index, ply: 0, baseFen: chess.fen(), pv: ln.pv };
+  }
+  linePreview.ply = ply;
+  // Rebuild the board from the anchor and replay `ply` moves of the line.
+  chess.load(linePreview.baseFen);
+  for (let i = 0; i < ply; i++) {
+    const san = linePreview.pv[i];
+    try {
+      if (!chess.move(san)) break;
+    } catch (_) {
+      break;
+    }
+  }
+  exploring = true;
+  exploreBaseNode = cur;
+  evalShapes = [];
+  renderBoard();
+  updateStatus();
+  renderGraph();
+  renderLines();
+}
+
+function clearLinePreview() {
+  if (!linePreview) return;
+  const base = linePreview.baseFen;
+  linePreview = null;
+  chess.load(base);
+  renderBoard();
+  updateStatus();
+  renderGraph();
+  renderLines();
 }
 
 function arrowShape(uci, brush) {
@@ -351,7 +459,14 @@ function refreshBestMoves() {
   drawArrows();
   const myGen = searchGen;
   const fen = chess.fen();
-  if (bestArrowOn) deepenBestMoves(fen, myGen);
+  // The lines panel is always on (it's the point of the feature), so it drives the search even
+  // when the arrow toggles are off. Arrows are just a second consumer of the same response.
+  engineLines = [];
+  linesFen = fen;
+  linesDepth = null;
+  linesBusy = true;
+  renderLines();
+  deepenBestMoves(fen, myGen);
   if (threatArrowOn) fetchThreats(fen, myGen);
 }
 
@@ -375,10 +490,22 @@ async function deepenBestMoves(fen, myGen) {
     }
     if (myGen !== searchGen) return; // superseded while the engine was thinking
     if (res && res.moves && res.moves.length) {
-      bestArrows = movesToArrows(res.moves);
-      drawArrows();
+      // Arrows only when the toggle is on; the lines panel always takes the result.
+      if (bestArrowOn) {
+        bestArrows = movesToArrows(res.moves);
+        drawArrows();
+      }
+      engineLines = res.moves;
+      linesDepth = res.depth ?? depth;
+      linesBusy = false;
+      renderLines();
     }
     if (performance.now() - t0 > SEARCH_MAX_MS) break; // time cap
+  }
+  // If every depth failed (engine down), don't leave the panel stuck on "Thinking…".
+  if (linesBusy && myGen === searchGen) {
+    linesBusy = false;
+    renderLines();
   }
 }
 
@@ -568,6 +695,7 @@ function renderMoveBadge() {
 // --- navigation ----------------------------------------------------------
 function gotoNode(n) {
   exploring = false;
+  linePreview = null; // any timeline navigation abandons a line preview
   cur = clamp(n, 0, timeline.length - 1);
   evalShapes = [];
   // chat context: the "move in question" is the reviewed move for this cursor (the mistake's own
@@ -634,9 +762,13 @@ function stepForward() {
 function undoOne() {
   chess.undo();
   if (samePosition(chess.fen(), timeline[exploreBaseNode].fen)) {
+    linePreview = null; // back at the anchor: the preview is over
     gotoNode(exploreBaseNode); // rejoined the game line
     return;
   }
+  // Stepping back inside a previewed line keeps the preview alive but rewinds it, so the panel's
+  // active row stays in sync with the board.
+  if (linePreview && linePreview.ply > 0) linePreview.ply -= 1;
   chatFen = chess.fen(); // backed up mid-line: ask about the position, no single move
   chatMove = null;
   exploreVerdict = null; // no specific move under judgement at the backed-up position
@@ -5050,6 +5182,21 @@ function init() {
     threatArrowOn = e.target.checked;
     refreshBestMoves();
   });
+  // Engine-lines panel: click (or Enter/Space) a row to play that line out on the board.
+  const linesList = $("lines-list");
+  if (linesList) {
+    linesList.addEventListener("click", (e) => {
+      const row = e.target.closest(".line-row[data-line]");
+      if (row) previewLine(Number(row.dataset.line));
+    });
+    linesList.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      const row = e.target.closest(".line-row[data-line]");
+      if (!row) return;
+      e.preventDefault();
+      previewLine(Number(row.dataset.line));
+    });
+  }
   // Crossing the phone breakpoint (rotating a tablet, resizing a window) swaps layouts.
   PHONE_MQ.addEventListener("change", () => {
     renderMoveBadge();

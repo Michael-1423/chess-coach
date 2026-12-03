@@ -225,6 +225,9 @@ def best_moves(body: BestMovesBody) -> JSONResponse:
         {
             "uci": ln["line_uci"][0],
             "san": ln["line_san"][0] if ln.get("line_san") else None,
+            # The whole principal variation, so the UI can show the line rather than just its
+            # first move. `san` stays as the first element for the arrow consumers.
+            "pv": list(ln.get("line_san") or []),
             "win_percent": ln["win_percent"],
             "eval": ln["eval"],
         }

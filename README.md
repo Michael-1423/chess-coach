@@ -34,6 +34,11 @@ time *for the position you're looking at* — scrub the move list and the clocks
 the PGN's `[%clk]` comments, which both chess.com and Lichess exports include. The panel hides
 itself entirely when a PGN has no clock data, and a side under a minute is highlighted.
 
+**4. Top-3 engine lines.** Under the win graph, the three best continuations for the position on
+the board, each with its full principal variation and evaluation. Click a line to play it out on
+the board; click again to advance a move, or pick another line to switch. The panel re-searches as
+you scrub, deepening in the background (depth 14 → 18 → 22) so it never blocks the UI.
+
 ### How classification works
 
 Move quality is judged on **win-probability loss**, not raw centipawns — a 100cp swing matters

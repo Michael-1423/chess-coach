@@ -360,6 +360,79 @@ main {
 }
 #graph { width: 100%; height: 100%; display: block; cursor: pointer; }
 
+/* --- top-3 engine lines -------------------------------------------------- */
+/* Sits directly under the win graph, in the board column, because it describes the position on
+   the board. Three fixed rows so the column height doesn't jump as lines come and go. */
+.lines-panel {
+  width: var(--col-width);
+  background: #14130f;
+  border-radius: 5px;
+  padding: 6px 8px 7px;
+  box-sizing: border-box;
+}
+.lines-panel[hidden] { display: none; }
+.lines-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+.lines-title {
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #8d887c;
+}
+.lines-depth { font-size: 10px; color: #6f6a58; font-variant-numeric: tabular-nums; }
+.lines-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.line-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 2px 4px;
+  border-radius: 3px;
+  font-size: 12px;
+  line-height: 1.35;
+  cursor: pointer;
+  /* The PV is long; keep every row one line so the panel stays a fixed height. */
+  white-space: nowrap;
+  overflow: hidden;
+}
+.line-row:hover { background: #201f19; }
+.line-row:focus-visible { outline: 1px solid #6f6a58; outline-offset: -1px; }
+.line-row.active { background: #26251f; box-shadow: inset 2px 0 0 #7fa650; }
+.line-rank {
+  flex: none;
+  width: 10px;
+  color: #6f6a58;
+  font-variant-numeric: tabular-nums;
+}
+.line-pv {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #a8a49a;
+}
+.line-move { color: #e8e6e0; font-weight: 600; }
+.line-eval {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: #cfcbc2;
+}
+/* Same win%-drop colouring the arrows use, so the panel and the board agree. */
+.line-row.best .line-eval { color: #7fa650; }
+.line-row.near .line-eval { color: #cfcbc2; }
+.line-row.mid .line-eval { color: #d8a13a; }
+.line-row.far .line-eval { color: #b06a5a; }
+.line-row.line-empty {
+  cursor: default;
+  color: #6f6a58;
+  font-style: italic;
+}
+.line-row.line-empty:hover { background: none; }
+
 /* progress bar shown over the (still empty) win graph while the engine sweep runs */
 #analysis-progress {
   position: absolute;
@@ -1306,6 +1379,7 @@ body.puzzle-mode #board.shake { animation: pz-shake 0.36s ease-in-out 1; }
 /* In puzzle mode, collapse the dense analysis layout to board + slim rail. */
 body.puzzle-mode #evalbar,
 body.puzzle-mode #graph-wrap,
+body.puzzle-mode .lines-panel,
 body.puzzle-mode .controls,
 body.puzzle-mode #scoreboard,
 body.puzzle-mode #report-card,

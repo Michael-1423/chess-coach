@@ -120,6 +120,17 @@
           </div>
         </div>
 
+        <!-- Top-3 engine lines for the position on the board, chess.com/Lichess style. Filled by
+             renderLines() from the same /api/best-moves response that drives the arrows, so it
+             follows scrubbing. Click a row to play the line out on the board. -->
+        <div id="lines-panel" class="lines-panel" hidden>
+          <div class="lines-head">
+            <span class="lines-title">Engine lines</span>
+            <span class="lines-depth" id="lines-depth"></span>
+          </div>
+          <ol id="lines-list" class="lines-list"></ol>
+        </div>
+
         <div class="controls">
           <!-- Icons and labels are wrapped in spans (.ico / .lbl / .lbl-long) only so the phone
                layout can restyle this row as a bottom toolbar; on desktop they render as plain text. -->
