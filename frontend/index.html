@@ -74,25 +74,13 @@
          local LLM is configured) won't work. Amber, informational, dismissible. -->
     <div id="offline-banner" class="setup-banner" hidden></div>
 
-    <main>
-      <section class="board-col">
-        <div id="scoreboard" class="scoreboard" hidden></div>
-        <!-- Chess.com-style game report: both sides, every move label, accuracy per side.
-             Populated by renderReportCard() from session.report_card. Collapsible. -->
-        <details id="report-card" class="report-card" hidden>
-          <summary>
-            <span class="rc-title">Game report</span>
-            <span class="rc-hint">move quality for both sides</span>
-          </summary>
-          <div class="rc-body"></div>
-        </details>
+    <main class="d-main">
+      <!-- Left: vertical player pane. Black on top (the far side), White on the bottom, with the
+           shared result / time-control / accuracy row between them. Built by renderPlayers(). -->
+      <aside class="d-players" id="players"></aside>
+
+      <div class="d-board-col board-col">
         <div class="board-wrap">
-          <!-- Chess.com-style clocks, one box per side, oriented with the board. Hidden unless the
-               PGN carried [%clk] comments (session.has_clocks) — see renderClocks(). -->
-          <div id="clocks" class="clocks" hidden>
-            <div class="clock-box" id="clock-top"><span class="clock-name"></span><span class="clock-time">–</span></div>
-            <div class="clock-box" id="clock-bottom"><span class="clock-name"></span><span class="clock-time">–</span></div>
-          </div>
           <div id="evalbar"><div id="evalbar-fill"></div><div id="evalbar-mate"></div></div>
           <div id="board" class="cg-wrap"></div>
           <!-- Decoupled feedback layer for puzzle mode: square-blink pulses (green/yellow) and the
@@ -120,17 +108,6 @@
           </div>
         </div>
 
-        <!-- Top-3 engine lines for the position on the board, chess.com/Lichess style. Filled by
-             renderLines() from the same /api/best-moves response that drives the arrows, so it
-             follows scrubbing. Click a row to play the line out on the board. -->
-        <div id="lines-panel" class="lines-panel" hidden>
-          <div class="lines-head">
-            <span class="lines-title">Engine lines</span>
-            <span class="lines-depth" id="lines-depth"></span>
-          </div>
-          <ol id="lines-list" class="lines-list"></ol>
-        </div>
-
         <div class="controls">
           <!-- Icons and labels are wrapped in spans (.ico / .lbl / .lbl-long) only so the phone
                layout can restyle this row as a bottom toolbar; on desktop they render as plain text. -->
@@ -154,10 +131,163 @@
         </div>
 
         <div id="status" class="status"></div>
-      </section>
+      </div>
 
-      <!-- Puzzle mode: a single slim rail beside the board (the dense 3-column analysis layout is
-           hidden in puzzle mode). The prompt card is the hero; the result block replaces it in
+      <div class="d-side">
+        <!-- Collapsible app chrome: the game source switch, the game list, and Settings. Collapsed
+             to a single 32px row so the board keeps the space; expands in place. -->
+        <div id="bar" class="d-bar">
+          <button type="button" id="bar-toggle" class="d-bar-head" aria-expanded="false"
+            aria-controls="history-col">
+            <span class="d-bar-ico">☰</span>
+            <span class="d-bar-title">Games</span>
+            <span class="d-bar-sub" id="bar-sub"></span>
+            <span class="d-bar-chev">▾</span>
+          </button>
+          <div class="d-bar-body" id="history-col">
+            <div class="seg" role="tablist">
+              <button id="mode-normal" class="active" type="button">My games</button>
+              <button id="mode-lichess" type="button">Lichess</button>
+              <button id="mode-chesscom" type="button">Chess.com</button>
+              <button id="mode-paste" type="button">Paste PGN</button>
+            </div>
+            <form id="lichess-form" class="lichess-form" style="display:none">
+              <div class="lichess-row">
+                <input id="lichess-user" type="text" autocomplete="off" placeholder="lichess username" />
+                <button type="submit">Load</button>
+              </div>
+              <button type="button" id="set-as-me" class="set-as-me"
+                title="Make this your account: used for 'My games', your profile, and auto-open on launch">
+                Set as my account
+              </button>
+            </form>
+            <form id="chesscom-form" class="lichess-form" style="display:none">
+              <div class="lichess-row">
+                <input id="chesscom-user" type="text" autocomplete="off" placeholder="chess.com username" />
+                <button type="submit">Load</button>
+              </div>
+              <button type="button" id="chesscom-sync" class="set-as-me"
+                title="Fetch your chess.com games and analyze any new games">
+                ⟳ Sync new games
+              </button>
+              <p id="chesscom-hint" class="chesscom-hint" hidden>
+                Chess.com can take a minute or two to publish a game you just finished, so a fresh game
+                may not show up right away. If you need it now,
+                <button type="button" id="chesscom-hint-paste" class="linklike">upload its PGN instead</button>.
+              </p>
+            </form>
+            <form id="paste-form" class="paste-form" style="display:none">
+              <textarea id="paste-pgn" rows="6" autocomplete="off" spellcheck="false"
+                placeholder="Paste a PGN here (one or many games — e.g. Chess.com → Download games), use Upload .pgn, or drag a .pgn file onto this panel"></textarea>
+              <input id="paste-file" type="file" accept=".pgn,.txt" hidden />
+              <div class="paste-row">
+                <button type="button" id="paste-upload" title="Load a .pgn file (one or many games)">Upload .pgn</button>
+                <label class="paste-side">You played
+                  <select id="paste-side">
+                    <option value="auto">auto</option>
+                    <option value="white">White</option>
+                    <option value="black">Black</option>
+                  </select>
+                </label>
+                <button type="submit">Analyze</button>
+              </div>
+              <input id="paste-username" type="text" autocomplete="off"
+                placeholder="your username (optional — for multi-game files)" />
+            </form>
+            <div id="history-status" class="hist-status"></div>
+            <ol id="history-list" class="history"></ol>
+            <div class="d-bar-foot">
+              <button type="button" id="bar-settings" class="d-bar-btn">⚙ Settings</button>
+              <button type="button" id="bar-sync" class="d-bar-btn">⟳ Sync new games</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tabbed analysis panes. The game-scoped summary lives in the pinned Insights strip
+             below, so the Ask tab is purely position-scoped chat. -->
+        <div id="tabs" class="d-tabs">
+          <div class="d-tabbar" role="tablist">
+            <button type="button" class="d-tab on" data-tab="analysis" role="tab" aria-selected="true">Analysis</button>
+            <button type="button" class="d-tab" data-tab="moves" role="tab" aria-selected="false">Moves</button>
+            <button type="button" class="d-tab" data-tab="ask" role="tab" aria-selected="false">Ask</button>
+          </div>
+
+          <div class="d-pane" data-pane="analysis" role="tabpanel">
+            <div id="scoreboard" class="scoreboard" hidden></div>
+            <!-- Top-3 engine lines for the position on the board, chess.com/Lichess style. Filled by
+                 renderLines() from the same /api/best-moves response that drives the arrows, so it
+                 follows scrubbing. Click a row to play the line out on the board. -->
+            <div id="lines-panel" class="lines-panel" hidden>
+              <div class="lines-head">
+                <span class="lines-title">Engine lines</span>
+                <span class="lines-depth" id="lines-depth"></span>
+              </div>
+              <ol id="lines-list" class="lines-list"></ol>
+            </div>
+            <!-- Chess.com-style game report: both sides, every move label, accuracy per side.
+                 Populated by renderReportCard() from session.report_card. Collapsible. -->
+            <details id="report-card" class="report-card" hidden>
+              <summary>
+                <span class="rc-title">Game report</span>
+                <span class="rc-hint">move quality for both sides</span>
+              </summary>
+              <div class="rc-body"></div>
+            </details>
+          </div>
+
+          <div class="d-pane" data-pane="moves" role="tabpanel" hidden>
+            <div id="movelist-panel">
+              <div class="movelist-head">
+                <h2>Moves</h2>
+                <button id="movelist-expand" class="movelist-expand" type="button"
+                  title="Expand the move list" aria-label="Expand the move list">⤢</button>
+              </div>
+              <ol id="movelist" class="movelist"></ol>
+            </div>
+            <div id="comment" class="comment"></div>
+            <div id="verdict" class="verdict"></div>
+            <h2>Mistakes</h2>
+            <ol id="mistakes" class="mistakes"></ol>
+          </div>
+
+          <div class="d-pane" data-pane="ask" role="tabpanel" hidden>
+            <button id="coach-toggle" class="coach-toggle" type="button" hidden></button>
+            <div id="coach" class="coach" hidden></div>
+            <div class="coach-ai-wrap">
+              <button id="coach-ai-btn" class="coach-ai-btn" type="button" hidden>
+                ✨ Generate AI summary
+              </button>
+              <div id="coach-ai" class="coach-ai" hidden></div>
+            </div>
+            <div class="chat-panel">
+              <h2>Ask your AI coach (Snowie)</h2>
+              <p class="chat-hint">Ask about the position on the board — why a move is bad, what to play next.</p>
+              <div id="chat-messages" class="chat-messages"></div>
+              <form id="chat-form" class="chat-form">
+                <input id="chat-input" type="text" autocomplete="off" placeholder="Ask about this position…" />
+                <button id="chat-send" type="submit">Ask</button>
+              </form>
+            </div>
+          </div>
+        </div>
+
+        <!-- Cross-game insights: recurring themes + stats aggregated from every analyzed game in
+             the chosen time window (GET /api/insights). Refreshes as new games are analyzed. -->
+        <section id="insights" class="insights d-insights">
+          <div class="insights-head">
+            <h2>Insights</h2>
+            <select id="insights-period" title="Time period" aria-label="Insights time period">
+              <option value="1">Today</option>
+              <option value="7">Last 7 days</option>
+              <option value="30" selected>Last 30 days</option>
+              <option value="0">All time</option>
+            </select>
+          </div>
+          <div id="insights-body" class="insights-body"></div>
+        </section>
+      </div>
+
+      <!-- Puzzle rail: the trainer UI. Hidden by default; the JS reveals it in puzzle mode
            place after solving. Shown only when body.puzzle-mode is set. -->
       <aside class="puzzle-rail" id="puzzle-rail" hidden>
         <div class="pz-stats">
@@ -276,123 +406,8 @@
         title="Drag to resize the board · double-click to reset">
         <div class="grip"><span></span><span></span><span></span></div>
       </div>
-
-      <aside class="side-col">
-        <!-- Templated "quick" summary. Once the fuller AI (Snowie) summary is on screen it's
-             collapsed behind this toggle, expandable on demand (syncQuickSummary in main.js). -->
-        <button id="coach-toggle" class="coach-toggle" type="button" hidden></button>
-        <div id="coach" class="coach" hidden></div>
-        <!-- AI summary lives in this scrolling column so the board column stays short enough to pin
-             (see .board-col position:sticky in styles.css). Per-move feedback (#comment / #verdict)
-             sits lower, between the Moves list and Mistakes. -->
-        <div class="coach-ai-wrap">
-          <button id="coach-ai-btn" class="coach-ai-btn" hidden
-            title="Have Snowie write a fuller coaching summary of this game (uses your Claude subscription)">
-            ✨ Generate AI coach (Snowie) summary
-          </button>
-          <div id="coach-ai" class="coach-ai" hidden></div>
-        </div>
-        <section id="movelist-panel" class="movelist-panel">
-          <div class="movelist-head">
-            <h2>Moves</h2>
-            <button id="movelist-expand" type="button" class="movelist-expand">Show all ▾</button>
-          </div>
-          <ol id="movelist" class="movelist compact"></ol>
-        </section>
-        <!-- Per-move feedback: the mistake explanation (#comment) + technical verdict (#verdict),
-             between Moves and Mistakes. Both update as you step through the moves. -->
-        <div id="comment" class="comment"></div>
-        <div id="verdict" class="verdict"></div>
-        <h2>Mistakes</h2>
-        <ol id="mistakes" class="mistakes"></ol>
-        <div class="chat-panel">
-          <h2>Ask your AI coach (Snowie)</h2>
-          <p class="muted chat-hint">
-            Ask Snowie about the current board position (uses your Claude subscription).
-          </p>
-          <div id="chat-messages" class="chat-messages"></div>
-          <form id="chat-form" class="chat-form">
-            <input id="chat-input" type="text" autocomplete="off"
-              placeholder="e.g. why is this bad? · what should I do here?" />
-            <button type="submit" id="chat-send" aria-label="Send" title="Send">→</button>
-          </form>
-        </div>
-      </aside>
-
-      <aside class="history-col" id="history-col">
-        <div class="hist-head">
-          <h2>Games</h2>
-          <button id="history-collapse" class="hist-x" title="Hide panel" aria-label="Hide panel">×</button>
-        </div>
-        <div class="seg" role="tablist">
-          <button id="mode-normal" class="active" type="button">My games</button>
-          <button id="mode-lichess" type="button">Lichess</button>
-          <button id="mode-chesscom" type="button">Chess.com</button>
-          <button id="mode-paste" type="button">Paste PGN</button>
-        </div>
-        <form id="lichess-form" class="lichess-form" style="display:none">
-          <div class="lichess-row">
-            <input id="lichess-user" type="text" autocomplete="off" placeholder="lichess username" />
-            <button type="submit">Load</button>
-          </div>
-          <button type="button" id="set-as-me" class="set-as-me"
-            title="Make this your account: used for 'My games', your profile, and auto-open on launch">
-            Set as my account
-          </button>
-        </form>
-        <form id="chesscom-form" class="lichess-form" style="display:none">
-          <div class="lichess-row">
-            <input id="chesscom-user" type="text" autocomplete="off" placeholder="chess.com username" />
-            <button type="submit">Load</button>
-          </div>
-          <button type="button" id="chesscom-sync" class="set-as-me"
-            title="Fetch your chess.com games and analyze any new games">
-            ⟳ Sync new games
-          </button>
-          <p id="chesscom-hint" class="chesscom-hint" hidden>
-            Chess.com can take a minute or two to publish a game you just finished, so a fresh game
-            may not show up right away. If you need it now,
-            <button type="button" id="chesscom-hint-paste" class="linklike">upload its PGN instead</button>.
-          </p>
-        </form>
-        <form id="paste-form" class="paste-form" style="display:none">
-          <textarea id="paste-pgn" rows="8" autocomplete="off" spellcheck="false"
-            placeholder="Paste a PGN here (one or many games — e.g. Chess.com → Download games), use Upload .pgn, or drag a .pgn file onto this panel"></textarea>
-          <input id="paste-file" type="file" accept=".pgn,.txt" hidden />
-          <div class="paste-row">
-            <button type="button" id="paste-upload" title="Load a .pgn file (one or many games)">Upload .pgn</button>
-            <label class="paste-side">You played
-              <select id="paste-side">
-                <option value="auto">auto</option>
-                <option value="white">White</option>
-                <option value="black">Black</option>
-              </select>
-            </label>
-            <button type="submit">Analyze</button>
-          </div>
-          <input id="paste-username" type="text" autocomplete="off"
-            placeholder="your username (optional — for multi-game files)" />
-        </form>
-        <div id="history-status" class="hist-status"></div>
-        <ol id="history-list" class="history"></ol>
-
-
-        <!-- Cross-game insights: recurring themes + stats aggregated from every analyzed game in
-             the chosen time window (GET /api/insights). Refreshes as new games are analyzed. -->
-        <section id="insights" class="insights">
-          <div class="insights-head">
-            <h2>Insights</h2>
-            <select id="insights-period" title="Time period" aria-label="Insights time period">
-              <option value="1">Today</option>
-              <option value="7">Last 7 days</option>
-              <option value="30" selected>Last 30 days</option>
-              <option value="0">All time</option>
-            </select>
-          </div>
-          <div id="insights-body" class="insights-body"></div>
-        </section>
-      </aside>
     </main>
+
 
     <!-- First-run prompt (app mode only): shown when there's no configured/saved account. Two
          fields — fill in either. A Lichess handle auto-opens your latest game; a Chess.com handle
