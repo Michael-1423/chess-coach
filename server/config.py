@@ -621,6 +621,11 @@ def lan_board_url(host: str | None = None) -> str | None:
 # (0) for the MCP-driven board and dev `run_web.py <pgn>` runs, so neither gets a surprise autoload.
 APP_MODE: bool = os.environ.get("CHESS_APP_MODE", "0") == "1"
 
+# Serve the throwaway UI prototypes in <repo>/prototypes at /prototypes/ (CHESS_PROTOTYPES=1).
+# They live OUTSIDE the mounted static root (frontend/), so they are not reachable by default and
+# never ship in the wheel. Dev-only: this is for comparing layout directions, not a product surface.
+PROTOTYPES: bool = os.environ.get("CHESS_PROTOTYPES", "0") == "1"
+
 # Local / self-hosted LLM for the in-browser chat + AI coach summary. When LOCAL_LLM_BASE_URL is
 # set, the chat/coach are served by DIRECT HTTP to that server (see server.core.local_llm) — no
 # `claude` CLI and no login needed — instead of the user's Claude subscription. Any server with an

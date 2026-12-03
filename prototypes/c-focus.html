@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Prototype C — Focus mode</title>
+<link rel="stylesheet" href="/vendor/chessground.base.css" />
+<link rel="stylesheet" href="/vendor/chessground.brown.css" />
+<link rel="stylesheet" href="/vendor/chessground.cburnett.css" />
+<link rel="stylesheet" href="/prototypes/proto.css" />
+<style>
+  /* C: the board is the hero and there is exactly ONE rail beside it. The rail's content is
+     chosen by what you're doing — step to a mistake and it shows the coach; click an engine line
+     and it shows the engine; open the move list and it shows the moves. Nothing is permanently
+     on screen except the board, the eval bar, the clocks and the controls.
+     The bet: less on screen at once means you actually read the thing you're looking at. The
+     cost: you can't see the move list and the coach at the same time. */
+  .c-main {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 22px;
+    padding: 16px 20px;
+    align-items: start;
+    max-width: 1280px;
+    margin: 0 auto;
+  }
+  .c-board-col { display: flex; flex-direction: column; gap: 10px; }
+  .c-board-row { display: flex; gap: 8px; }
+  .c-board-stack { display: flex; flex-direction: column; gap: 8px; }
+  .c-graph { background: var(--panel); border-radius: 6px; height: 64px; overflow: hidden; }
+  .c-graph svg { display: block; width: 100%; height: 100%; }
+
+  .c-rail { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  /* The rail switcher: a segmented control, not tabs — it reads as "what am I looking at now". */
+  .c-seg { display: flex; gap: 2px; background: var(--panel); border-radius: 6px; padding: 4px; }
+  .c-seg button {
+    flex: 1; background: none; border: 0; border-radius: 4px;
+    color: var(--muted); font: inherit; font-size: 13px; padding: 7px 10px; cursor: pointer;
+  }
+  .c-seg button:hover { color: var(--text); }
+  .c-seg button.on { background: var(--panel2); color: var(--text); }
+  .c-rail-body { min-height: 0; }
+  .c-rail-body > *[hidden] { display: none; }
+
+  /* The "context" strip: one line telling you what the rail is currently about. */
+  .c-context {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 12px; color: var(--muted);
+    padding: 0 2px;
+  }
+  .c-context b { color: var(--text); }
+</style>
+</head>
+<body>
+
+<div class="p-switch">
+  <b>Prototype</b>
+  <a href="/prototypes/a-chesscom.html">A · Chess.com clone</a>
+  <a href="/prototypes/b-lichess.html">B · Lichess-style</a>
+  <a href="/prototypes/c-focus.html" class="on">C · Focus mode</a>
+  <span class="p-note">static mock · fake data · no analysis</span>
+</div>
+
+<main class="c-main">
+  <div class="c-board-col">
+    <div id="meta"></div>
+    <div class="c-board-row">
+      <div class="c-board-stack">
+        <div id="clocks"></div>
+        <div id="board" class="p-board"></div>
+      </div>
+      <div id="eval"></div>
+    </div>
+    <div class="c-graph"><svg id="graph" preserveAspectRatio="none"></svg></div>
+    <div class="p-controls">
+      <button>◀</button><button>▶</button>
+      <button>‹ Mistake</button><button>Mistake ›</button>
+      <span class="p-spacer"></span>
+      <button>💡</button><button>⚠</button><button>⇅</button>
+    </div>
+  </div>
+
+  <div class="c-rail">
+    <div class="c-context" id="context"></div>
+    <div class="c-seg" id="seg">
+      <button data-pane="coach" class="on">Coach</button>
+      <button data-pane="engine">Engine</button>
+      <button data-pane="moves">Moves</button>
+      <button data-pane="report">Report</button>
+    </div>
+    <div class="c-rail-body">
+      <div data-pane="coach" id="pane-coach"></div>
+      <div data-pane="engine" id="pane-engine" hidden></div>
+      <div data-pane="moves" id="pane-moves" hidden></div>
+      <div data-pane="report" id="pane-report" hidden></div>
+    </div>
+  </div>
+</main>
+
+<script src="/prototypes/data.js"></script>
+<script src="/prototypes/shared.js"></script>
+<script type="module">
+import { Chessground } from "/vendor/chessground.min.js";
+window.Chessground = Chessground;
+  const U = window.PROTO_UI;
+  const P = window.PROTO;
+
+  U.mountBoard(document.getElementById("board"), 600);
+  document.getElementById("meta").appendChild(U.gameMeta());
+  document.getElementById("clocks").appendChild(U.clocks());
+  document.getElementById("eval").appendChild(U.evalBar("number"));
+
+  // Coach pane: the verdict for the move under review, then the whole-game summary, then chat.
+  const coach = document.getElementById("pane-coach");
+  coach.appendChild(U.coachBlock());
+  coach.appendChild(U.summaryBlock());
+  coach.appendChild(U.chatBlock());
+
+  document.getElementById("pane-engine").appendChild(U.engineLines());
+  document.getElementById("pane-moves").appendChild(U.moveList());
+  document.getElementById("pane-report").appendChild(U.reportCard());
+
+  // The context strip says what the rail is about, so the rail never feels context-free.
+  const CONTEXT = {
+    coach: "Move " + P.review.moveNo + " · <b>" + P.review.san + "</b> — " + P.review.label,
+    engine: "Position after move " + P.review.moveNo + " · three best continuations",
+    moves: "All " + P.moves.length + " moves · click any to jump",
+    report: "Whole game · both sides",
+  };
+  const ctx = document.getElementById("context");
+  const seg = document.getElementById("seg");
+  function show(pane) {
+    [...seg.children].forEach((b) => b.classList.toggle("on", b.dataset.pane === pane));
+    document.querySelectorAll(".c-rail-body > [data-pane]").forEach((el) => {
+      el.hidden = el.dataset.pane !== pane;
+    });
+    ctx.innerHTML = CONTEXT[pane];
+  }
+  seg.onclick = (e) => {
+    const btn = e.target.closest("button[data-pane]");
+    if (btn) show(btn.dataset.pane);
+  };
+  show("coach");
+
+  (function drawGraph() {
+    const svg = document.getElementById("graph");
+    const pts = P.moves.map((m, i) => [i, m[2]]);
+    const path = pts.map(([x, y], i) =>
+      (i ? "L" : "M") + (x / (pts.length - 1)) * 100 + " " + (100 - y)
+    ).join(" ");
+    svg.setAttribute("viewBox", "0 0 100 100");
+    svg.innerHTML =
+      '<path d="' + path + ' L100 100 L0 100 Z" fill="#f0f0f0" opacity="0.10"/>' +
+      '<path d="' + path + '" fill="none" stroke="#cfcbc2" stroke-width="1.2" vector-effect="non-scaling-stroke"/>' +
+      '<line x1="0" y1="50" x2="100" y2="50" stroke="#3b3a37" stroke-width="1" vector-effect="non-scaling-stroke"/>';
+  })();
+</script>
+</body>
+</html>

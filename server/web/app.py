@@ -198,6 +198,24 @@ def create_app() -> FastAPI:
     app.include_router(updates_router, prefix="/api")
     app.include_router(puzzles_router, prefix="/api")
 
+    # Dev-only: expose the throwaway UI prototypes. They live at <repo>/prototypes, OUTSIDE the
+    # mounted static root, so they are unreachable (and unshipped) unless explicitly asked for.
+    # Mounted before "/" so the more specific prefix wins.
+    if config.PROTOTYPES:
+        proto_dir = Path(__file__).resolve().parents[2] / "prototypes"
+        if proto_dir.is_dir():
+            app.mount(
+                "/prototypes",
+                _NoCacheStaticFiles(directory=str(proto_dir), html=True),
+                name="prototypes",
+            )
+        else:
+            print(
+                f"[chess-web] CHESS_PROTOTYPES=1 but {proto_dir} does not exist; skipping.",
+                file=sys.stderr,
+                flush=True,
+            )
+
     # Mount the raw frontend last so /api/* routes win. html=True serves index.html at /.
     if _FRONTEND_DIR is not None:
         app.mount("/", _NoCacheStaticFiles(directory=str(_FRONTEND_DIR), html=True), name="frontend")

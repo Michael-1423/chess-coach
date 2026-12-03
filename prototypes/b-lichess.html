@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Prototype B — Lichess-style</title>
+<link rel="stylesheet" href="/vendor/chessground.base.css" />
+<link rel="stylesheet" href="/vendor/chessground.brown.css" />
+<link rel="stylesheet" href="/vendor/chessground.cburnett.css" />
+<link rel="stylesheet" href="/prototypes/proto.css" />
+<style>
+  /* B: engine lines sit BESIDE the board (Lichess puts them under the eval bar), the move list
+     gets its own column, and the coach lives in a drawer you pull up from the bottom.
+     The bet: everything you look at while stepping through moves is visible at once; the coach
+     is the only thing that costs a click, because you consult it less often than the moves. */
+  .b-main {
+    display: grid;
+    grid-template-columns: auto 300px 1fr;
+    gap: 18px;
+    padding: 16px 20px;
+    align-items: start;
+    max-width: 1500px;
+    margin: 0 auto;
+  }
+  .b-board-col { display: flex; flex-direction: column; gap: 10px; }
+  .b-board-row { display: flex; gap: 8px; }
+  .b-board-stack { display: flex; flex-direction: column; gap: 8px; }
+  /* Lines live in the narrow gutter between the board and the move list, like Lichess. */
+  .b-lines-col { display: flex; flex-direction: column; gap: 8px; width: 300px; }
+  .b-moves-col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .b-moves-col .p-moves { background: var(--panel); border-radius: 6px; padding: 10px; }
+  .b-graph { background: var(--panel); border-radius: 6px; height: 64px; overflow: hidden; }
+  .b-graph svg { display: block; width: 100%; height: 100%; }
+
+  /* The coach drawer: collapsed to a bar, expands over the move list. */
+  .b-drawer {
+    position: fixed;
+    left: 0; right: 0; bottom: 0;
+    background: var(--panel);
+    border-top: 1px solid var(--line);
+    box-shadow: 0 -8px 24px rgba(0,0,0,0.4);
+    z-index: 10;
+  }
+  .b-drawer-bar {
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 20px; cursor: pointer; font-size: 13px;
+  }
+  .b-drawer-bar .p-dim { margin-left: auto; }
+  .b-drawer-body {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 14px;
+    padding: 0 20px 18px; max-height: 46vh; overflow-y: auto;
+  }
+  .b-drawer[hidden] { display: none; }
+  .b-drawer-body[hidden] { display: none; }
+  body { padding-bottom: 52px; }
+</style>
+</head>
+<body>
+
+<div class="p-switch">
+  <b>Prototype</b>
+  <a href="/prototypes/a-chesscom.html">A · Chess.com clone</a>
+  <a href="/prototypes/b-lichess.html" class="on">B · Lichess-style</a>
+  <a href="/prototypes/c-focus.html">C · Focus mode</a>
+  <span class="p-note">static mock · fake data · no analysis</span>
+</div>
+
+<main class="b-main">
+  <div class="b-board-col">
+    <div id="meta"></div>
+    <div class="b-board-row">
+      <div class="b-board-stack">
+        <div id="clocks"></div>
+        <div id="board" class="p-board"></div>
+      </div>
+      <div id="eval"></div>
+    </div>
+    <div class="b-graph"><svg id="graph" preserveAspectRatio="none"></svg></div>
+    <div class="p-controls">
+      <button>◀</button><button>▶</button>
+      <button>‹ Mistake</button><button>Mistake ›</button>
+      <span class="p-spacer"></span>
+      <button>💡</button><button>⚠</button><button>⇅</button>
+    </div>
+  </div>
+
+  <div class="b-lines-col">
+    <div id="lines"></div>
+    <div id="report"></div>
+  </div>
+
+  <div class="b-moves-col">
+    <div id="moves"></div>
+    <div id="verdict"></div>
+  </div>
+</main>
+
+<div class="b-drawer">
+  <div class="b-drawer-bar" id="drawer-bar">
+    <span>✨ Coach</span>
+    <span class="p-dim" id="drawer-hint">click to open</span>
+  </div>
+  <div class="b-drawer-body" id="drawer-body" hidden>
+    <div id="coach"></div>
+    <div id="chat"></div>
+  </div>
+</div>
+
+<script src="/prototypes/data.js"></script>
+<script src="/prototypes/shared.js"></script>
+<script type="module">
+import { Chessground } from "/vendor/chessground.min.js";
+window.Chessground = Chessground;
+  const U = window.PROTO_UI;
+
+  U.mountBoard(document.getElementById("board"), 560);
+  document.getElementById("meta").appendChild(U.gameMeta());
+  document.getElementById("clocks").appendChild(U.clocks());
+  document.getElementById("eval").appendChild(U.evalBar("number"));
+  document.getElementById("lines").appendChild(U.engineLines());
+  document.getElementById("report").appendChild(U.reportCard());
+  document.getElementById("moves").appendChild(U.moveList());
+  document.getElementById("verdict").appendChild(U.coachBlock());
+  document.getElementById("coach").appendChild(U.summaryBlock());
+  document.getElementById("chat").appendChild(U.chatBlock());
+
+  (function drawGraph() {
+    const svg = document.getElementById("graph");
+    const pts = window.PROTO.moves.map((m, i) => [i, m[2]]);
+    const path = pts.map(([x, y], i) =>
+      (i ? "L" : "M") + (x / (pts.length - 1)) * 100 + " " + (100 - y)
+    ).join(" ");
+    svg.setAttribute("viewBox", "0 0 100 100");
+    svg.innerHTML =
+      '<path d="' + path + ' L100 100 L0 100 Z" fill="#f0f0f0" opacity="0.10"/>' +
+      '<path d="' + path + '" fill="none" stroke="#cfcbc2" stroke-width="1.2" vector-effect="non-scaling-stroke"/>' +
+      '<line x1="0" y1="50" x2="100" y2="50" stroke="#3b3a37" stroke-width="1" vector-effect="non-scaling-stroke"/>';
+  })();
+
+  const bar = document.getElementById("drawer-bar");
+  const body = document.getElementById("drawer-body");
+  const hint = document.getElementById("drawer-hint");
+  bar.onclick = () => {
+    body.hidden = !body.hidden;
+    hint.textContent = body.hidden ? "click to open" : "click to close";
+  };
+</script>
+</body>
+</html>

@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Prototype A — Chess.com clone</title>
+<link rel="stylesheet" href="/vendor/chessground.base.css" />
+<link rel="stylesheet" href="/vendor/chessground.brown.css" />
+<link rel="stylesheet" href="/vendor/chessground.cburnett.css" />
+<link rel="stylesheet" href="/prototypes/proto.css" />
+<style>
+  /* A: board left, ONE tabbed panel right. Nothing under the board but the controls.
+     The bet: a single right-hand column with tabs keeps the board column short and the page
+     unscrolled, at the cost of hiding two of the three panels at any moment. */
+  .a-main {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 20px;
+    padding: 16px 20px;
+    align-items: start;
+    max-width: 1400px;
+    margin: 0 auto;
+  }
+  .a-board-col { display: flex; flex-direction: column; gap: 10px; }
+  .a-board-row { display: flex; gap: 8px; }
+  .a-board-stack { display: flex; flex-direction: column; gap: 8px; }
+  .a-side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .a-side .p-tabs { background: var(--panel); border-radius: 6px; padding: 12px; }
+  /* The tab body scrolls on its own so the panel never grows the page. */
+  .a-side .p-tabbody { max-height: calc(100vh - 190px); overflow-y: auto; }
+  .a-graph { background: var(--panel); border-radius: 6px; height: 64px; position: relative; overflow: hidden; }
+  .a-graph svg { display: block; width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+
+<div class="p-switch">
+  <b>Prototype</b>
+  <a href="/prototypes/a-chesscom.html" class="on">A · Chess.com clone</a>
+  <a href="/prototypes/b-lichess.html">B · Lichess-style</a>
+  <a href="/prototypes/c-focus.html">C · Focus mode</a>
+  <span class="p-note">static mock · fake data · no analysis</span>
+</div>
+
+<main class="a-main">
+  <div class="a-board-col">
+    <div id="meta"></div>
+    <div class="a-board-row">
+      <div class="a-board-stack">
+        <div id="clocks"></div>
+        <div id="board" class="p-board"></div>
+      </div>
+      <div id="eval"></div>
+    </div>
+    <div class="a-graph"><svg id="graph" preserveAspectRatio="none"></svg></div>
+    <div class="p-controls">
+      <button>◀</button><button>▶</button>
+      <button>‹ Mistake</button><button>Mistake ›</button>
+      <span class="p-spacer"></span>
+      <button>💡 Best</button><button>⚠ Threats</button><button>⇅ Flip</button>
+    </div>
+  </div>
+
+  <div class="a-side">
+    <div id="tabs"></div>
+  </div>
+</main>
+
+<script src="/prototypes/data.js"></script>
+<script src="/prototypes/shared.js"></script>
+<script type="module">
+import { Chessground } from "/vendor/chessground.min.js";
+window.Chessground = Chessground;
+  const U = window.PROTO_UI;
+
+  U.mountBoard(document.getElementById("board"), 560);
+  document.getElementById("meta").appendChild(U.gameMeta());
+  document.getElementById("clocks").appendChild(U.clocks());
+  document.getElementById("eval").appendChild(U.evalBar("number"));
+
+  // A plausible win-probability curve so the graph has the right visual weight.
+  (function drawGraph() {
+    const svg = document.getElementById("graph");
+    const pts = window.PROTO.moves.map((m, i) => [i, m[2]]);
+    const w = 100, h = 100;
+    const path = pts.map(([x, y], i) =>
+      (i ? "L" : "M") + (x / (pts.length - 1)) * w + " " + (h - (y / 100) * h)
+    ).join(" ");
+    svg.setAttribute("viewBox", "0 0 100 100");
+    svg.innerHTML =
+      '<path d="' + path + ' L100 100 L0 100 Z" fill="#f0f0f0" opacity="0.10"/>' +
+      '<path d="' + path + '" fill="none" stroke="#cfcbc2" stroke-width="1.2" vector-effect="non-scaling-stroke"/>' +
+      '<line x1="0" y1="50" x2="100" y2="50" stroke="#3b3a37" stroke-width="1" vector-effect="non-scaling-stroke"/>';
+  })();
+
+  // The tabbed panel: Analysis (lines + report), Moves, Coach (verdict + summary + chat).
+  const analysisPane = document.createElement("div");
+  analysisPane.appendChild(U.engineLines());
+  analysisPane.appendChild(U.reportCard());
+
+  const movesPane = document.createElement("div");
+  movesPane.appendChild(U.moveList());
+
+  const coachPane = document.createElement("div");
+  coachPane.appendChild(U.coachBlock());
+  coachPane.appendChild(U.summaryBlock());
+  coachPane.appendChild(U.chatBlock());
+
+  document.getElementById("tabs").appendChild(
+    U.tabs([
+      { label: "Analysis", el: analysisPane },
+      { label: "Moves", el: movesPane },
+      { label: "Coach", el: coachPane },
+    ])
+  );
+</script>
+</body>
+</html>
