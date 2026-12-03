@@ -65,6 +65,22 @@
     </a>
   </div>
 
+  <div class="cards" style="margin-top:16px">
+    <a class="card" href="d-refined.html" style="grid-column: 1 / -1; border-color: var(--accent)">
+      <div class="tag">D · chosen direction</div>
+      <h2>Chess.com, board-first</h2>
+      <p>A's information architecture, re-proportioned. Player names and clocks move out of the
+         board column into a narrow vertical pane on the left, so the board gets the full height
+         of the viewport. Insights is pinned to the bottom of the right pane.</p>
+      <ul>
+        <li>Board 784px at 1600×1000 (was 560px) — +40%</li>
+        <li>Three columns: players | board | tabbed panel</li>
+        <li>Insights always visible, never a tab</li>
+        <li>Collapses to a horizontal player strip under 1180px</li>
+      </ul>
+    </a>
+  </div>
+
   <p class="note">
     Served only when the app is started with <code>CHESS_PROTOTYPES=1</code>. The folder lives
     outside <code>frontend/</code>, so it is never packaged into the wheel.

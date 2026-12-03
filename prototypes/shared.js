@@ -28,7 +28,7 @@
     if (!el || !window.Chessground) return;
     el.style.width = size + "px";
     el.style.height = size + "px";
-    window.Chessground(el, {
+    return window.Chessground(el, {
       fen: P.fen,
       orientation: "white",
       coordinates: true,
@@ -59,6 +59,26 @@
       '<span class="p-clock-time">12:04</span></div>' +
       '<div class="p-clock p-clock--run"><span class="p-clock-name">' + P.white + "</span>" +
       '<span class="p-clock-time">11:38</span></div>';
+    return wrap;
+  }
+
+  // --- player card -------------------------------------------------------------------------
+  // One side's name, rating and clock, for the vertical player pane. `running` marks the side to
+  // move; `low` flags under a minute so the clock turns red.
+  function playerCard(opts) {
+    opts = opts || {};
+    const wrap = document.createElement("div");
+    wrap.className = "d-player" + (opts.running ? " d-player--run" : "");
+    wrap.innerHTML =
+      '<div class="d-player-top">' +
+      '<span class="d-avatar">' + opts.name.slice(0, 1).toUpperCase() + "</span>" +
+      '<span class="d-pinfo">' +
+      '<span class="d-pname">' + opts.name + "</span>" +
+      '<span class="d-pelo">' + opts.elo + "</span>" +
+      "</span>" +
+      "</div>" +
+      '<div class="d-pclock' + (opts.low ? " d-pclock--low" : "") + '">' + opts.clock + "</div>" +
+      (opts.captured ? '<div class="d-captured">' + opts.captured + "</div>" : "");
     return wrap;
   }
 
@@ -177,6 +197,35 @@
     return wrap;
   }
 
+  // --- insights ----------------------------------------------------------------------------
+  // The compact "what this says about you" strip that sits pinned at the bottom of the right
+  // pane. Deliberately short: four numbers and one sentence. The full profile lives elsewhere.
+  function insightsBlock() {
+    const wrap = document.createElement("div");
+    wrap.className = "d-insights";
+    const rows = [
+      { k: "Accuracy", w: P.accuracy.white, b: P.accuracy.black, unit: "%" },
+      { k: "Avg centipawn loss", w: 42, b: 28, unit: "" },
+      { k: "Best-move rate", w: 61, b: 74, unit: "%" },
+    ];
+    let html = '<div class="d-insights-head">Insights</div>';
+    for (const r of rows) {
+      html +=
+        '<div class="d-ins-row">' +
+        '<span class="d-ins-k">' + r.k + "</span>" +
+        '<span class="d-ins-v">' + r.w + r.unit + "</span>" +
+        '<span class="d-ins-v d-ins-v--b">' + r.b + r.unit + "</span>" +
+        "</div>";
+    }
+    html +=
+      '<div class="d-ins-note">' +
+      "<b>Weakest phase: middlegame.</b> 3 of your 4 errors came after move 20, all from " +
+      "committing a piece before checking captures." +
+      "</div>";
+    wrap.innerHTML = html;
+    return wrap;
+  }
+
   function gameMeta() {
     const wrap = document.createElement("div");
     wrap.className = "p-meta";
@@ -219,7 +268,7 @@
   }
 
   window.PROTO_UI = {
-    LABEL, ORDER, mountBoard, evalBar, clocks, moveList, engineLines,
-    reportCard, coachBlock, summaryBlock, chatBlock, gameMeta, tabs,
+    LABEL, ORDER, mountBoard, evalBar, clocks, playerCard, moveList, engineLines,
+    reportCard, coachBlock, summaryBlock, chatBlock, insightsBlock, gameMeta, tabs,
   };
 })();

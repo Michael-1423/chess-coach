@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Prototype D — Chess.com, board-first</title>
+<link rel="stylesheet" href="/vendor/chessground.base.css" />
+<link rel="stylesheet" href="/vendor/chessground.brown.css" />
+<link rel="stylesheet" href="/vendor/chessground.cburnett.css" />
+<link rel="stylesheet" href="/prototypes/proto.css" />
+<style>
+  /* D: chess.com's information architecture, re-proportioned.
+   *
+   * The change from A is that the player names + clocks move OUT of the board column and into a
+   * narrow VERTICAL pane on the left. That buys the board the full height of the viewport instead
+   * of the ~660px it got when it was stacked under a scoreboard, a report card and a clock strip.
+   *
+   * Three columns: players (fixed, narrow) | board (auto, as big as fits) | panel (1fr).
+   * The right panel keeps A's tabs, but Insights is pinned to its bottom so the "what this says
+   * about you" strip is always visible without stealing a tab.
+   */
+  .d-main {
+    display: grid;
+    grid-template-columns: 190px auto minmax(320px, 1fr);
+    gap: 16px;
+    padding: 14px 18px;
+    align-items: start;
+    max-width: 1680px;
+    margin: 0 auto;
+  }
+
+  /* --- left: vertical player pane ------------------------------------------------------- */
+  .d-players {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    height: 100%;
+    min-height: 0;
+  }
+  .d-player {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-left: 3px solid transparent;
+    border-radius: 6px;
+    padding: 10px 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .d-player--run { border-left-color: var(--accent); background: var(--panel2); }
+  .d-player-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .d-avatar {
+    width: 26px; height: 26px; flex: none;
+    border-radius: 50%;
+    background: var(--panel2);
+    border: 1px solid var(--line);
+    display: grid; place-items: center;
+    font-size: 12px; font-weight: 700; color: var(--muted);
+  }
+  .d-pinfo { display: flex; flex-direction: column; min-width: 0; }
+  .d-pname {
+    font-size: 13px; font-weight: 600; color: var(--text);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .d-pelo { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .d-pclock {
+    font-size: 22px; font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
+    color: var(--text);
+  }
+  .d-pclock--low { color: var(--blunder); }
+  .d-captured { font-size: 12px; color: var(--muted); letter-spacing: 0.06em; }
+
+  /* The gap between the two player cards is where the "vs" sits — it also absorbs slack so the
+     pane's two cards hug the top and bottom of the board. */
+  .d-vs {
+    flex: 1 1 auto;
+    min-height: 12px;
+    display: grid;
+    place-items: center;
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+    opacity: 0.55;
+  }
+
+  /* --- middle: board column ------------------------------------------------------------- */
+  .d-board-col { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .d-board-row { display: flex; gap: 8px; align-items: stretch; }
+  .d-board { border-radius: 4px; overflow: hidden; flex: none; }
+  .d-graph {
+    background: var(--panel); border-radius: 6px;
+    height: 58px; position: relative; overflow: hidden;
+  }
+  .d-graph svg { display: block; width: 100%; height: 100%; }
+
+  /* --- right: tabbed panel + pinned insights -------------------------------------------- */
+  .d-side {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+    /* Match the board column's height so Insights lands on the board's bottom edge. */
+    max-height: calc(100vh - var(--header-h) - 28px);
+  }
+  .d-side .p-tabs {
+    background: var(--panel); border-radius: 6px; padding: 12px;
+    display: flex; flex-direction: column;
+    min-height: 0; flex: 1 1 auto;
+  }
+  .d-side .p-tabbody { overflow-y: auto; min-height: 0; flex: 1 1 auto; }
+  .d-insights {
+    background: var(--panel); border-radius: 6px; padding: 10px 12px;
+    flex: none;
+  }
+  .d-insights-head {
+    font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--muted); margin-bottom: 7px;
+  }
+  .d-ins-row {
+    display: grid; grid-template-columns: 1fr auto auto; gap: 10px;
+    align-items: baseline; padding: 3px 0;
+  }
+  .d-ins-k { font-size: 12px; color: var(--muted); }
+  .d-ins-v { font-size: 12.5px; font-variant-numeric: tabular-nums; color: var(--text); }
+  .d-ins-v--b { color: var(--muted); }
+  .d-ins-note {
+    margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line);
+    font-size: 12px; line-height: 1.55; color: var(--muted);
+  }
+  .d-ins-note b { color: var(--text); }
+
+  /* Below ~1180px the three columns stop fitting; drop the player pane to a horizontal strip
+     above the board rather than letting the board shrink to nothing. */
+  @media (max-width: 1180px) {
+    .d-main { grid-template-columns: auto minmax(300px, 1fr); }
+    .d-players {
+      grid-column: 1 / -1;
+      flex-direction: row;
+      align-items: stretch;
+    }
+    .d-player { flex: 1 1 0; }
+    .d-vs { flex: 0 0 auto; min-height: 0; padding: 0 4px; }
+    .d-side { max-height: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="p-switch">
+  <b>Prototype</b>
+  <a href="/prototypes/a-chesscom.html">A · Chess.com clone</a>
+  <a href="/prototypes/b-lichess.html">B · Lichess-style</a>
+  <a href="/prototypes/c-focus.html">C · Focus mode</a>
+  <a href="/prototypes/d-refined.html" class="on">D · Chess.com, board-first</a>
+  <span class="p-note">static mock · fake data · no analysis</span>
+</div>
+
+<main class="d-main">
+  <!-- Left: vertical player pane. Black on top (the far side), White on the bottom. -->
+  <aside class="d-players" id="players"></aside>
+
+  <!-- Middle: board, as large as the viewport allows. -->
+  <div class="d-board-col">
+    <div class="d-board-row">
+      <div id="board" class="d-board"></div>
+      <div id="eval"></div>
+    </div>
+    <div class="d-graph"><svg id="graph" preserveAspectRatio="none"></svg></div>
+    <div class="p-controls">
+      <button>◀</button><button>▶</button>
+      <button>‹ Mistake</button><button>Mistake ›</button>
+      <span class="p-spacer"></span>
+      <button>💡 Best</button><button>⚠ Threats</button><button>⇅ Flip</button>
+    </div>
+  </div>
+
+  <!-- Right: tabs, with Insights pinned to the bottom. -->
+  <div class="d-side">
+    <div id="tabs"></div>
+    <div id="insights"></div>
+  </div>
+</main>
+
+<script src="/prototypes/data.js"></script>
+<script src="/prototypes/shared.js"></script>
+<script type="module">
+import { Chessground } from "/vendor/chessground.min.js";
+window.Chessground = Chessground;
+
+  const U = window.PROTO_UI;
+  const P = window.PROTO;
+
+  // --- board sizing ------------------------------------------------------------------------
+  // The board is square and takes the largest size that still leaves room for the graph and the
+  // controls below it. Recomputed on resize; Chessground is resized in place rather than
+  // re-mounted, because mounting twice would stack a second board inside the same element.
+  const boardEl = document.getElementById("board");
+  let cg = null;
+
+  function boardSize() {
+    const chrome = 14 * 2 + 58 + 8 + 8 + 44 + 8; // page padding, graph, gaps, controls
+    const byHeight = window.innerHeight - 56 - chrome;
+    const byWidth = window.innerWidth - 190 - 320 - 18 * 2 - 16 * 2 - 8 - 34;
+    return Math.max(320, Math.min(byHeight, byWidth, 820));
+  }
+
+  function sizeBoard() {
+    const s = boardSize();
+    boardEl.style.width = s + "px";
+    boardEl.style.height = s + "px";
+    if (cg) cg.redrawAll();
+  }
+
+  cg = U.mountBoard(boardEl, boardSize());
+  sizeBoard();
+  window.addEventListener("resize", sizeBoard);
+
+  // --- left pane ---------------------------------------------------------------------------
+  const players = document.getElementById("players");
+  players.appendChild(U.playerCard({
+    name: P.black, elo: P.blackElo, clock: "12:04", captured: "♟ ♟ ♞",
+  }));
+  const vs = document.createElement("div");
+  vs.className = "d-vs";
+  vs.textContent = P.result + " · " + P.timeControl;
+  players.appendChild(vs);
+  players.appendChild(U.playerCard({
+    name: P.white, elo: P.whiteElo, clock: "11:38", running: true, low: true, captured: "♟ ♟",
+  }));
+
+  // --- eval bar + graph --------------------------------------------------------------------
+  document.getElementById("eval").appendChild(U.evalBar("number"));
+
+  (function drawGraph() {
+    const svg = document.getElementById("graph");
+    const pts = P.moves.map((m, i) => [i, m[2]]);
+    const w = 100, h = 100;
+    const path = pts.map(([x, y], i) =>
+      (i ? "L" : "M") + (x / (pts.length - 1)) * w + " " + (h - (y / 100) * h)
+    ).join(" ");
+    svg.setAttribute("viewBox", "0 0 100 100");
+    svg.innerHTML =
+      '<path d="' + path + ' L100 100 L0 100 Z" fill="#f0f0f0" opacity="0.10"/>' +
+      '<path d="' + path + '" fill="none" stroke="#cfcbc2" stroke-width="1.2" vector-effect="non-scaling-stroke"/>' +
+      '<line x1="0" y1="50" x2="100" y2="50" stroke="#3b3a37" stroke-width="1" vector-effect="non-scaling-stroke"/>';
+  })();
+
+  // --- right pane --------------------------------------------------------------------------
+  const analysisPane = document.createElement("div");
+  analysisPane.appendChild(U.engineLines());
+  analysisPane.appendChild(U.reportCard());
+
+  const movesPane = document.createElement("div");
+  movesPane.appendChild(U.moveList());
+
+  const coachPane = document.createElement("div");
+  coachPane.appendChild(U.coachBlock());
+  coachPane.appendChild(U.summaryBlock());
+  coachPane.appendChild(U.chatBlock());
+
+  document.getElementById("tabs").appendChild(
+    U.tabs([
+      { label: "Analysis", el: analysisPane },
+      { label: "Moves", el: movesPane },
+      { label: "Coach", el: coachPane },
+    ])
+  );
+
+  document.getElementById("insights").appendChild(U.insightsBlock());
+</script>
+</body>
+</html>
