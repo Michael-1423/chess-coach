@@ -12,6 +12,9 @@
   --muted: #9c9890;
   --dim: #6f6a58;
   --accent: #629924;
+  /* The prototype header is 56px. The app defines this in styles.css; the prototypes do not load
+     that file, so without it every calc(100vh - var(--header-h) ...) silently resolves to none. */
+  --header-h: 56px;
 
   --brilliant: #26c2a3;
   --great: #5b8baf;

@@ -67,6 +67,75 @@ window.PROTO = {
     "Both are the same habit — committing before checking what your opponent can do. Your " +
     "best stretch was moves 7–11, where you developed with purpose and didn't rush.",
 
+  // Cross-game history, as GET /api/insights?days=N returns it. This is the real Insights panel:
+  // it is about the player over many games, NOT about the game on the board. Per-game accuracy
+  // lives in the shared row between the player cards, not here.
+  history: {
+    30: {
+      games: 24,
+      results: { win: 11, loss: 9, draw: 4 },
+      avg_accuracy: 78.4,
+      mistake_totals: { blunder: 31, mistake: 68, inaccuracy: 142 },
+      top_motifs: [
+        { label: "Hanging piece", count: 14 },
+        { label: "Missed fork", count: 9 },
+        { label: "Premature queen sortie", count: 7 },
+        { label: "Back-rank weakness", count: 5 },
+        { label: "Pawn-grab in the middlegame", count: 4 },
+      ],
+      weakest_phase: "middlegame",
+      openings: [
+        { opening: "Queen's Pawn: Chigorin", games: 8, avg_accuracy: 81.2 },
+        { opening: "Italian Game", games: 6, avg_accuracy: 76.9 },
+        { opening: "Sicilian Defence", games: 4, avg_accuracy: 72.1 },
+      ],
+    },
+    7: {
+      games: 6,
+      results: { win: 3, loss: 2, draw: 1 },
+      avg_accuracy: 80.1,
+      mistake_totals: { blunder: 6, mistake: 15, inaccuracy: 33 },
+      top_motifs: [
+        { label: "Hanging piece", count: 4 },
+        { label: "Missed fork", count: 2 },
+        { label: "Back-rank weakness", count: 1 },
+      ],
+      weakest_phase: "endgame",
+      openings: [
+        { opening: "Queen's Pawn: Chigorin", games: 3, avg_accuracy: 83.4 },
+        { opening: "Italian Game", games: 2, avg_accuracy: 78.0 },
+      ],
+    },
+    1: {
+      games: 1,
+      results: { win: 1, loss: 0, draw: 0 },
+      avg_accuracy: 88.9,
+      mistake_totals: { blunder: 0, mistake: 0, inaccuracy: 1 },
+      top_motifs: [{ label: "Hanging piece", count: 1 }],
+      weakest_phase: "middlegame",
+      openings: [{ opening: "Queen's Pawn: Chigorin", games: 1, avg_accuracy: 88.9 }],
+    },
+    0: {
+      games: 24,
+      results: { win: 11, loss: 9, draw: 4 },
+      avg_accuracy: 78.4,
+      mistake_totals: { blunder: 31, mistake: 68, inaccuracy: 142 },
+      top_motifs: [
+        { label: "Hanging piece", count: 14 },
+        { label: "Missed fork", count: 9 },
+        { label: "Premature queen sortie", count: 7 },
+        { label: "Back-rank weakness", count: 5 },
+        { label: "Pawn-grab in the middlegame", count: 4 },
+      ],
+      weakest_phase: "middlegame",
+      openings: [
+        { opening: "Queen's Pawn: Chigorin", games: 8, avg_accuracy: 81.2 },
+        { opening: "Italian Game", games: 6, avg_accuracy: 76.9 },
+        { opening: "Sicilian Defence", games: 4, avg_accuracy: 72.1 },
+      ],
+    },
+  },
+
   chat: [
     { who: "you", text: "why is Ne5 bad?" },
     {
