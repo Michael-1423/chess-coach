@@ -31,7 +31,8 @@ from server.core.session import ReviewSession
 
 # Bump when the on-disk payload shape (or ReviewSession schema) changes incompatibly, so stale
 # files are ignored rather than mis-parsed.
-CACHE_VERSION = 1
+# v2: timeline nodes gained clock_white / clock_black (per-position clocks from [%clk]).
+CACHE_VERSION = 2
 
 
 # --------------------------------------------------------------------------------------

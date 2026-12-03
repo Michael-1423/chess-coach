@@ -29,6 +29,11 @@ complete chess.com set, with colours and glyphs to match:
 **2. Game Report card.** Both sides, all ten labels, accuracy per side. Click any count to jump to
 that move. Upstream only counted the reviewed player's flagged moves; this covers the whole game.
 
+**3. Game clocks.** Chess.com-style clock boxes beside the board, showing each side's remaining
+time *for the position you're looking at* — scrub the move list and the clocks follow. Read from
+the PGN's `[%clk]` comments, which both chess.com and Lichess exports include. The panel hides
+itself entirely when a PGN has no clock data, and a side under a minute is highlighted.
+
 ### How classification works
 
 Move quality is judged on **win-probability loss**, not raw centipawns — a 100cp swing matters

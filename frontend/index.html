@@ -87,6 +87,12 @@
           <div class="rc-body"></div>
         </details>
         <div class="board-wrap">
+          <!-- Chess.com-style clocks, one box per side, oriented with the board. Hidden unless the
+               PGN carried [%clk] comments (session.has_clocks) — see renderClocks(). -->
+          <div id="clocks" class="clocks" hidden>
+            <div class="clock-box" id="clock-top"><span class="clock-name"></span><span class="clock-time">–</span></div>
+            <div class="clock-box" id="clock-bottom"><span class="clock-name"></span><span class="clock-time">–</span></div>
+          </div>
           <div id="evalbar"><div id="evalbar-fill"></div><div id="evalbar-mate"></div></div>
           <div id="board" class="cg-wrap"></div>
           <!-- Decoupled feedback layer for puzzle mode: square-blink pulses (green/yellow) and the

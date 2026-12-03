@@ -204,6 +204,9 @@ def summarize_session(sess: ReviewSession) -> dict:
         "opening": resolve_opening(sess),
         "speed": sess.speed,
         "time_control": sess.headers.get("TimeControl") or None,
+        # Does the PGN carry [%clk] comments? The board shows the two clock boxes only when it
+        # does — otherwise it would have to invent 0:00 for a game that simply has no clock data.
+        "has_clocks": any(n.get("clock_white") is not None for n in sess.timeline),
         "accuracy_white": sess.accuracy_white,
         "accuracy_black": sess.accuracy_black,
         "num_my_moves": len(sess.all_moves),

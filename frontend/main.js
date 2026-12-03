@@ -15,6 +15,9 @@ let orient = "white"; // board orientation; starts at `player` but the `f` hotke
 let currentPgn = null;
 let gameWhite = "";
 let gameBlack = "";
+// Whether this game's PGN carried [%clk] comments (from /api/session). Gates the clock boxes so a
+// game with no clock data hides them instead of rendering a fake 0:00.
+let hasClocks = false;
 // URL of the current game on Lichess/Chess.com (from the PGN's Site/Link header), for the ↗ link
 // in the board header. Null when the PGN carried no such URL (e.g. an offline/local PGN).
 let currentGameUrl = null;
@@ -221,6 +224,60 @@ function renderBoard() {
     movable: { color, dests: computeDests(), free: false, showDests: true },
   });
   drawArrows();
+  renderClocks();
+}
+
+// --- clocks -------------------------------------------------------------------------------------
+// Two chess.com-style boxes beside the board showing each side's REMAINING time at the position
+// being viewed. The per-node values come from the server (timeline[].clock_white / clock_black),
+// derived from the PGN's [%clk] comments, so scrubbing shows the clock as it stood then — not the
+// final time. Games without clock data (pasted PGNs, correspondence) hide the whole panel rather
+// than showing a fake 0:00.
+
+// Seconds -> "M:SS" (or "H:MM:SS" for long classical games). Unlike the storm timer this must NOT
+// ceil: a PGN reading of 0.4s means the clock showed 0:00, and rounding it up to 0:01 misleads.
+function fmtRemaining(secs) {
+  if (secs == null || !Number.isFinite(secs)) return "–";
+  const total = Math.max(0, Math.floor(secs));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  if (h > 0) return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  return `${m}:${String(s).padStart(2, "0")}`;
+}
+
+function renderClocks() {
+  const panel = $("clocks");
+  if (!panel) return;
+  const nd = timeline[cur];
+  const show = Boolean(hasClocks) && nd != null;
+  panel.hidden = !show;
+  if (!show) return;
+
+  // Orientation decides which box is on top, exactly like the board itself.
+  const whiteTop = orient === "black";
+  const top = $("clock-top");
+  const bottom = $("clock-bottom");
+  const topIsWhite = whiteTop;
+  const topSecs = topIsWhite ? nd.clock_white : nd.clock_black;
+  const botSecs = topIsWhite ? nd.clock_black : nd.clock_white;
+
+  top.querySelector(".clock-name").textContent = topIsWhite
+    ? gameWhite || "White"
+    : gameBlack || "Black";
+  bottom.querySelector(".clock-name").textContent = topIsWhite
+    ? gameBlack || "Black"
+    : gameWhite || "White";
+  top.querySelector(".clock-time").textContent = fmtRemaining(topSecs);
+  bottom.querySelector(".clock-time").textContent = fmtRemaining(botSecs);
+
+  // The side to move is the one whose clock is actually running — dim the other, chess.com style.
+  const stmWhite = nd.color === "white";
+  top.classList.toggle("running", topIsWhite === stmWhite);
+  bottom.classList.toggle("running", topIsWhite !== stmWhite);
+  // Flag any side under a minute; that's the state worth noticing when reviewing.
+  top.classList.toggle("low", topSecs != null && topSecs < 60);
+  bottom.classList.toggle("low", botSecs != null && botSecs < 60);
 }
 
 function arrowShape(uci, brush) {
@@ -1180,6 +1237,7 @@ function applySession(session) {
   if (session.pgn) currentPgn = session.pgn;
   gameWhite = session.white || gameWhite;
   gameBlack = session.black || gameBlack;
+  hasClocks = Boolean(session.has_clocks);
   updateFlipReviewButton();
   renderMistakeList();
   renderScoreboard(session);
@@ -1986,6 +2044,7 @@ function beginProvisional(pgn, side, metaText) {
   currentPgn = pgn; // enable "Review other side" immediately; names fill in at phase-2
   gameWhite = "";
   gameBlack = "";
+  hasClocks = false;
   currentPrompt = "";
   $("comment").textContent = "";
   $("verdict").innerHTML = "";

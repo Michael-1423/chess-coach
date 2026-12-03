@@ -368,7 +368,8 @@ def analyze_game(
     ]
 
     timeline = _build_timeline(
-        steps, pos_evals, final_board, all_my_moves, all_cls, mistakes, my_turn
+        steps, pos_evals, final_board, all_my_moves, all_cls, mistakes, my_turn,
+        clocks=clocks, tc_base=tc_base,
     )
 
     session = ReviewSession(
@@ -412,17 +413,29 @@ def _build_timeline(
     all_cls: dict[int, Classification],
     mistakes: list[MoveReview],
     my_turn: chess.Color,
+    clocks: list[float | None] | None = None,
+    tc_base: float | None = None,
 ) -> list[dict]:
     """One entry per position (node 0..N). Each non-final node carries its OUTGOING move,
-    the engine's best move there, and (for the player's moves) the classification."""
+    the engine's best move there, and (for the player's moves) the classification.
+
+    `clocks[k]` is the remaining time (seconds) for the side that just moved at ply k, from the
+    PGN's [%clk] comments. Carried onto every node so the clock boxes follow scrubbing instead of
+    showing only the final time. `tc_base` (the TimeControl base, if any) fills in a side's clock
+    before its first move, since no reading exists yet. Both values are None when the PGN has no
+    clock data."""
     cls_by_ply = {m.ply: m.classification for m in all_my_moves}
     mistake_index_by_ply = {m.ply: i for i, m in enumerate(mistakes)}
+    clocks = clocks or []
 
     nodes: list[dict] = []
     for k in range(len(steps) + 1):
         is_final = k == len(steps)
         board = final_board if is_final else steps[k][0]
         turn = board.turn
+        # At node k the last move played was ply k (1-based), so clocks[k - 1] is the mover's
+        # remaining time; the other side's is clocks[k - 2]. Node 0 has nothing played yet.
+        white_clock, black_clock = _clocks_at(clocks, k, tc_base)
         node: dict = {
             "node": k,
             "fen": board.fen(),
@@ -430,6 +443,8 @@ def _build_timeline(
             "mate_white": _mate_white(pos_evals[k], turn),
             "color": "white" if turn == chess.WHITE else "black",
             "move_number": board.fullmove_number,
+            "clock_white": white_clock,
+            "clock_black": black_clock,
         }
         if not is_final:
             before, move = steps[k]
@@ -450,6 +465,32 @@ def _build_timeline(
             )
         nodes.append(node)
     return nodes
+
+
+def _clocks_at(
+    clocks: list[float | None], node: int, tc_base: float | None
+) -> tuple[float | None, float | None]:
+    """(white_remaining, black_remaining) in seconds at timeline node `node`.
+
+    Node k is the position *after* ply k, so the mover was ply k (index k-1 in `clocks`, which is
+    per-ply) and the other side last moved at ply k-1 (index k-2). Before a side's first move there
+    is no reading, so fall back to the TimeControl base — that's the clock it actually has on the
+    first move. A game with no [%clk] at all yields (None, None) and the UI hides the boxes.
+    """
+    if not clocks:
+        return (None, None)
+    mine = clocks[node - 1] if 1 <= node <= len(clocks) else None
+    theirs = clocks[node - 2] if 2 <= node <= len(clocks) else None
+    if node == 0:
+        return (tc_base, tc_base)
+    # `node` is odd => the move just played was White's, so `mine` is White's clock.
+    mover_is_white = node % 2 == 1
+    white, black = (mine, theirs) if mover_is_white else (theirs, mine)
+    if white is None and node <= 1:
+        white = tc_base
+    if black is None and node <= 2:
+        black = tc_base
+    return (white, black)
 
 
 def _mistake_comment(

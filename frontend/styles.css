@@ -212,6 +212,53 @@ main {
 
 .board-wrap { display: flex; gap: 8px; }
 
+/* --- clocks (chess.com-style, one box per side) --- */
+/* Sits in the same flex row as the eval bar, to the LEFT of it, so the two read as one column of
+   game state beside the board. Hidden entirely (the [hidden] attribute) when the PGN has no
+   [%clk] data — see renderClocks(). */
+.clocks {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 92px;
+  height: var(--board-size);
+  flex: none;
+}
+/* `display: flex` above beats the UA's `[hidden] { display: none }`, so the panel would keep
+   reserving its 92px column on clock-less games. Restore the attribute's meaning explicitly. */
+.clocks[hidden] { display: none; }
+.clock-box {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px 8px;
+  border-radius: 4px;
+  background: #26251f;
+  border: 1px solid #3b3a37;
+  /* The side NOT to move is dimmed, so the running clock is the one your eye lands on. */
+  opacity: 0.55;
+  transition: opacity 0.15s ease, border-color 0.15s ease;
+}
+.clock-box.running { opacity: 1; border-color: #6f6a58; }
+.clock-name {
+  font-size: 10px;
+  line-height: 1.1;
+  color: #a8a49a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.clock-time {
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums; /* digits don't jitter as the clock changes */
+  color: #f0f0f0;
+}
+/* Under a minute: the state worth noticing while reviewing. */
+.clock-box.low .clock-time { color: #e8a33d; }
+.clock-box.low.running .clock-time { color: #ff6b5e; }
+
 .cg-wrap {
   width: var(--board-size);
   height: var(--board-size);

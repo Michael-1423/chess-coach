@@ -15,7 +15,10 @@ def restore_config():
     saved = {
         k: getattr(config, k)
         for k in ("USERNAME", "USERNAME_ALIASES", "LICHESS_TOKEN", "PROFILE_RECENT_WINDOW",
-                  "PROFILE_LIFETIME", "COACH_AI_AUTO", "PERSONALIZE_HISTORY", "WEB_HOST")
+                  "PROFILE_LIFETIME", "COACH_AI_AUTO", "PERSONALIZE_HISTORY", "WEB_HOST",
+                  # settings.update() rewrites this to a fake path; without restoring it, any
+                  # later test that actually spawns Stockfish fails with "engine not found".
+                  "STOCKFISH_PATH")
     }
     yield
     for k, v in saved.items():
