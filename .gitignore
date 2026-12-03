@@ -67,3 +67,7 @@ CLAUDE.md
 memory/
 
 puzzle_mode_plan.md
+
+# Generated LaunchAgent from scripts/install_launchagent.sh (machine-specific absolute paths).
+# The template in scripts/launchagent/ is committed; the installed copy is not.
+scripts/launchagent/*.plist

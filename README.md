@@ -155,6 +155,29 @@ LAN address and hostname, and whatever you list in `CHESS_TRUSTED_HOSTS`. A bare
 CHESS_TRUSTED_HOSTS=chesscoach .venv/bin/python scripts/run_web.py --serve
 ```
 
+### Keep it running across reboots (macOS)
+
+By default the board only lives as long as the terminal you started it in. To have it start at
+login and restart itself if it crashes, install it as a **LaunchAgent**:
+
+```bash
+./scripts/install_launchagent.sh            # install + start
+./scripts/install_launchagent.sh --status   # loaded? board answering?
+./scripts/install_launchagent.sh --remove   # stop + uninstall
+```
+
+It writes `~/Library/LaunchAgents/com.chesscoach.board.plist` from the committed template in
+`scripts/launchagent/`, filling in this checkout's absolute paths, then loads it and waits for the
+board to answer before reporting success. Logs go to `~/Library/Logs/ChessCoach.log`.
+
+Two deliberate differences from the double-click launcher: the agent does **not** set
+`CHESS_APP_MODE=1`, so closing the browser tab leaves the board up, and it does **not** open a
+browser at login. It runs the venv's interpreter directly rather than `uv run`, because launchd has
+no interactive shell.
+
+> The generated plist is git-ignored (`scripts/launchagent/*.plist`) — it contains machine-specific
+> absolute paths. Only the template is committed. Re-run the script after moving the checkout.
+
 ## Docker
 
 The image bundles the board, Stockfish and the Python deps, so the only thing left to supply is an

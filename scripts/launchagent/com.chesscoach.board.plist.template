@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Template for com.chesscoach.board — a macOS LaunchAgent that keeps the board running.
+
+  Do NOT copy this file into ~/Library/LaunchAgents by hand: the __PLACEHOLDERS__ below are filled
+  in with absolute paths by scripts/install_launchagent.sh, which also loads it and checks that the
+  board actually answers. Run `scripts/install_launchagent.sh --status` to inspect the install.
+-->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.chesscoach.board</string>
+
+    <!-- The venv's interpreter directly, not `uv run` or the .command launcher: launchd has no
+         interactive shell and no TTY, and this skips a process layer that could exit on us. -->
+    <key>ProgramArguments</key>
+    <array>
+        <string>__PYTHON__</string>
+        <string>__REPO__/scripts/run_web.py</string>
+        <string>--serve</string>
+    </array>
+
+    <key>WorkingDirectory</key>
+    <string>__REPO__</string>
+
+    <key>EnvironmentVariables</key>
+    <dict>
+        <!-- Don't steal focus with a browser tab at every login. -->
+        <key>CHESS_WEB_OPEN</key>
+        <string>0</string>
+        <!-- launchd starts with a bare PATH, so `stockfish` would not resolve to Homebrew's copy. -->
+        <key>PATH</key>
+        <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+    </dict>
+
+    <key>RunAtLoad</key>
+    <true/>
+
+    <!-- Restart on a crash, but not after a clean exit: `SuccessfulExit: false` means KeepAlive
+         only kicks in when the process died with a non-zero status. Paired with ThrottleInterval
+         so a persistently broken start doesn't spin. -->
+    <key>KeepAlive</key>
+    <dict>
+        <key>SuccessfulExit</key>
+        <false/>
+    </dict>
+    <key>ThrottleInterval</key>
+    <integer>10</integer>
+
+    <key>StandardOutPath</key>
+    <string>__LOG__</string>
+    <key>StandardErrorPath</key>
+    <string>__LOG__</string>
+</dict>
+</plist>
