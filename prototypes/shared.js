@@ -197,9 +197,19 @@
     return wrap;
   }
 
-  // --- insights ----------------------------------------------------------------------------
-  // The compact "what this says about you" strip that sits pinned at the bottom of the right
-  // pane. Deliberately short: four numbers and one sentence. The full profile lives elsewhere.
+  // --- insights + AI summary ---------------------------------------------------------------
+  // ONE pinned block at the bottom of the right pane, in two layers:
+  //
+  //   collapsed  the numbers. Always visible, costs ~90px, never in the way.
+  //   expanded   Snowie's prose summary of the whole game, on demand.
+  //
+  // They belong together because they answer the same question at two depths — the numbers say
+  // WHAT happened, the summary says WHY. The real app already pairs them this way (#coach is the
+  // templated quick summary, #coach-ai the LLM one, and the quick one collapses behind a toggle
+  // once the AI one lands). This is that pattern, relocated to a fixed strip.
+  //
+  // Deliberately NOT a tab: the summary is game-scoped, so it must survive scrubbing. A tab would
+  // hide it the moment you clicked into Moves to check a line.
   function insightsBlock() {
     const wrap = document.createElement("div");
     wrap.className = "d-insights";
@@ -208,7 +218,13 @@
       { k: "Avg centipawn loss", w: 42, b: 28, unit: "" },
       { k: "Best-move rate", w: 61, b: 74, unit: "%" },
     ];
-    let html = '<div class="d-insights-head">Insights</div>';
+    let html =
+      '<div class="d-insights-head">' +
+      "<span>Insights</span>" +
+      '<button type="button" class="d-ins-toggle" id="d-ins-toggle" ' +
+      'title="Have Snowie write a fuller coaching summary of this game">' +
+      "✨ AI summary</button>" +
+      "</div>";
     for (const r of rows) {
       html +=
         '<div class="d-ins-row">' +
@@ -221,8 +237,20 @@
       '<div class="d-ins-note">' +
       "<b>Weakest phase: middlegame.</b> 3 of your 4 errors came after move 20, all from " +
       "committing a piece before checking captures." +
+      "</div>" +
+      '<div class="d-ins-ai" id="d-ins-ai" hidden>' +
+      '<div class="d-ins-ai-head">✨ Coach summary</div>' +
+      "<p>" + P.summary + "</p>" +
       "</div>";
     wrap.innerHTML = html;
+
+    const btn = wrap.querySelector("#d-ins-toggle");
+    const ai = wrap.querySelector("#d-ins-ai");
+    btn.onclick = () => {
+      ai.hidden = !ai.hidden;
+      btn.classList.toggle("d-ins-toggle--on", !ai.hidden);
+      btn.textContent = ai.hidden ? "✨ AI summary" : "✨ AI summary ▴";
+    };
     return wrap;
   }
 

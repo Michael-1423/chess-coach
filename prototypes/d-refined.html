@@ -132,6 +132,33 @@
   }
   .d-ins-note b { color: var(--text); }
 
+  .d-insights-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .d-ins-toggle {
+    background: #322f4a; border: 1px solid #46426a; color: #d9d6ef;
+    border-radius: 6px; padding: 3px 9px;
+    font-size: 11.5px; font-weight: 600; cursor: pointer;
+    white-space: nowrap;
+  }
+  .d-ins-toggle:hover { background: #3b3858; border-color: #5b57c4; }
+  .d-ins-toggle--on { background: #3b3858; border-color: #5b57c4; color: #fff; }
+
+  /* The expanded summary scrolls inside the strip rather than growing it, so the board never
+     gets pushed. Capped at 40vh — past that you're reading, not glancing. */
+  .d-ins-ai {
+    margin-top: 9px; padding-top: 9px; border-top: 1px solid var(--line);
+    max-height: 40vh; overflow-y: auto;
+  }
+  .d-ins-ai[hidden] { display: none; }
+  .d-ins-ai-head {
+    font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--muted); margin-bottom: 6px;
+  }
+  .d-ins-ai p {
+    margin: 0; font-size: 12.5px; line-height: 1.6; color: #d5d2cc;
+  }
+
   /* Below ~1180px the three columns stop fitting; drop the player pane to a horizontal strip
      above the board rather than letting the board shrink to nothing. */
   @media (max-width: 1180px) {
@@ -256,16 +283,17 @@ window.Chessground = Chessground;
   const movesPane = document.createElement("div");
   movesPane.appendChild(U.moveList());
 
+  // Chat only. The game-scoped summary lives in the pinned Insights strip below, so this tab is
+  // purely position-scoped: "why is THIS move bad", asked against the board you're looking at.
   const coachPane = document.createElement("div");
   coachPane.appendChild(U.coachBlock());
-  coachPane.appendChild(U.summaryBlock());
   coachPane.appendChild(U.chatBlock());
 
   document.getElementById("tabs").appendChild(
     U.tabs([
       { label: "Analysis", el: analysisPane },
       { label: "Moves", el: movesPane },
-      { label: "Coach", el: coachPane },
+      { label: "Ask", el: coachPane },
     ])
   );
 
