@@ -130,6 +130,32 @@ docker compose up --build      # or: docker build -t chess-coach .
 Open <http://127.0.0.1:8765>. History, the analysis cache and `settings.json` live on the
 `chess-data` volume, so they survive `docker compose down`.
 
+Without compose, the equivalent single command:
+
+```bash
+docker build -t chess-coach .
+docker run --rm -p 127.0.0.1:8765:8765 \
+  -v chess-data:/data \
+  --add-host host.docker.internal:host-gateway \
+  chess-coach
+```
+
+`--add-host` is what makes `host.docker.internal` resolve on Linux (Docker Desktop provides it
+already); without it the container can't reach a model server on your machine.
+
+### Bind-mounting the data directory
+
+The image runs as uid **1000** (`chess`), and a fresh named volume inherits that ownership. A bind
+mount does not — it keeps the host directory's owner, so the app can't write `settings.json` and
+you'll see permission errors on save. Either keep the named volume, or hand the directory to 1000:
+
+```bash
+mkdir -p ./chess-data && sudo chown -R 1000:1000 ./chess-data
+docker run --rm -p 127.0.0.1:8765:8765 -v "$PWD/chess-data:/data" chess-coach
+```
+
+On macOS/Colima the VM usually maps ownership for you, so this bites Linux hosts first.
+
 ### Pointing the container at an AI
 
 The AI layer is **plug-and-play**: it speaks the OpenAI-compatible
