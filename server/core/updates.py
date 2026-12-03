@@ -206,7 +206,7 @@ def request_update(latest: str = "") -> dict:
 
 
 # --- immediate apply: for installs started WITHOUT one of our launchers ------------------------
-# The sentinel above is consumed by `Tintin's AI Chess Analysis.command` / `.bat` on their next
+# The sentinel above is consumed by the `ChessCoach.command` / `.bat` launchers on their next
 # start. Someone who cloned the repo and runs `uv run python scripts/run_web.py` (or reaches the
 # board through the MCP server in Claude Code) has no launcher, so a sentinel would sit there
 # forever and "Update now" would silently do nothing. For those sessions we update the checkout

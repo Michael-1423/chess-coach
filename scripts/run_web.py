@@ -66,7 +66,7 @@ def main() -> int:
     else:
         # App-mode launch: no PGN up front. The frontend auto-loads the most recent Lichess game
         # (it reads /api/app-config; the launcher sets CHESS_APP_MODE=1).
-        print("Starting Chess Review (app mode) — your most recent Lichess game opens in the browser.", flush=True)
+        print(f"Starting {config.APP_NAME} (app mode) — your most recent Lichess game opens in the browser.", flush=True)
 
     if board_port_in_use(config.WEB_HOST, config.WEB_PORT):
         print(f"Port {config.WEB_PORT} is already in use on this computer (another board still "
@@ -74,6 +74,7 @@ def main() -> int:
         return 1
     url = config.board_url()
     print(f"Serving board at {url}  (keep this window open; close it or press Ctrl-C to quit)", flush=True)
+    print(f"Health dashboard: {url.rstrip('/')}/dashboard.html", flush=True)
     lan_url = config.lan_board_url()
     if lan_url:
         print(f"Other devices on your network can open {lan_url}", flush=True)

@@ -19,6 +19,18 @@ _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # a `.git` here decides the update channel; see server.core.updates).
 PROJECT_ROOT = _REPO_ROOT
 
+# The product name, used for window titles, the header, the launcher filenames and the app-data
+# folder. One constant so a rename is a one-line change instead of a repo-wide grep.
+APP_NAME = "ChessCoach"
+# The upstream project this is a fork of. Only used in attribution text — never in paths, so a
+# fork that renames APP_NAME still finds data written by an earlier (upstream-branded) install.
+UPSTREAM_NAME = "Tintin AI Chess Analysis"
+# The pre-rename app-data folder names. `_default_data_dir` falls back to one of these when the
+# new folder doesn't exist yet, so existing history/cache/settings carry over instead of silently
+# vanishing. Two spellings because the old code used the display name on macOS/Windows and a
+# kebab-case slug on Linux.
+LEGACY_APP_DATA_NAMES = (UPSTREAM_NAME, "tintin-ai-chess-analysis")
+
 
 def _read_app_version() -> str:
     """The single canonical app version: pyproject.toml's [project] version.
@@ -53,15 +65,28 @@ def _default_data_dir() -> str:
     read/write ONE history + analysis cache + coaching profile, with no machine-specific config.
     (The `.app` launcher also exports the macOS path explicitly, belt-and-suspenders.) Overridable
     with CHESS_DATA_DIR; set it to ``<repo>/.chess-review`` to keep data inside a dev checkout.
+
+    Existing installs predate the ChessCoach rename, so their data lives under the upstream folder
+    name. If that folder is present and ours is not, keep using it: a rename must not orphan a
+    user's analysed games, coaching profile and settings.
     """
     home = os.path.expanduser("~")
     if sys.platform == "darwin":
-        return os.path.join(home, "Library", "Application Support", "Tintin AI Chess Analysis", "data")
-    if os.name == "nt":
+        base, sub = os.path.join(home, "Library", "Application Support"), "data"
+    elif os.name == "nt":
         base = os.environ.get("APPDATA") or os.path.join(home, "AppData", "Roaming")
-        return os.path.join(base, "Tintin AI Chess Analysis", "data")
-    base = os.environ.get("XDG_DATA_HOME") or os.path.join(home, ".local", "share")
-    return os.path.join(base, "tintin-ai-chess-analysis", "data")
+        sub = "data"
+    else:
+        base = os.environ.get("XDG_DATA_HOME") or os.path.join(home, ".local", "share")
+        sub = "data"
+    current = os.path.join(base, APP_NAME, sub)
+    if os.path.isdir(current):
+        return current
+    for legacy in LEGACY_APP_DATA_NAMES:
+        candidate = os.path.join(base, legacy, sub)
+        if os.path.isdir(candidate):
+            return candidate
+    return current
 
 
 def _resolve_data_dir() -> str:
@@ -590,7 +615,7 @@ def lan_board_url(host: str | None = None) -> str | None:
         except ValueError:
             ip = None
     return f"http://{ip}:{WEB_PORT}" if ip else None
-# "App mode": set by the double-click launcher (Tintin's AI Chess Analysis.command / .bat) when serving the
+# "App mode": set by the double-click launcher (ChessCoach.command / .bat) when serving the
 # board standalone for users who never touch a terminal. The frontend reads it via
 # /api/app-config and, when on, auto-loads the user's most recent Lichess game on open. Left off
 # (0) for the MCP-driven board and dev `run_web.py <pgn>` runs, so neither gets a surprise autoload.

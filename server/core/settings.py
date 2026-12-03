@@ -18,6 +18,11 @@ from typing import Optional
 
 from server import config
 
+# Set by `apply_saved()` once settings.json has been read at startup. The dashboard's health check
+# reads it to warn when a settings file exists but was never applied — the failure mode behind the
+# misleading "claude CLI isn't on PATH" error (starting via create_app() instead of run_web.py).
+APPLIED_FROM_DISK = False
+
 # The keys the Settings panel can edit, stored as the raw strings a user would type (parsed into
 # config the same way the matching env vars are).
 KEYS = (
@@ -193,8 +198,10 @@ def apply(settings: dict) -> None:
 
 def apply_saved(data_dir: Optional[str] = None) -> dict:
     """Load + apply settings.json at startup. Returns the loaded settings (possibly empty)."""
+    global APPLIED_FROM_DISK
     settings = load(data_dir)
     apply(settings)
+    APPLIED_FROM_DISK = True
     return settings
 
 

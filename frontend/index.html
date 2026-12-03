@@ -3,8 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>Tintin's AI Chess Analysis</title>
-    <!-- Tintin's AI Chess Analysis favicon -->
+    <title>ChessCoach</title>
+    <!-- ChessCoach favicon -->
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png" />
@@ -20,7 +20,7 @@
   <body>
     <header>
       <h1>
-        Tintin's AI Chess Analysis
+        ChessCoach
         <span class="help" tabindex="0" aria-label="Keyboard shortcuts">?
           <span class="help-tip" role="tooltip">
             <b>Keyboard shortcuts</b>
@@ -49,6 +49,8 @@
           aria-label="Settings"><span class="ico">⚙</span> <span class="lbl">Settings</span></button>
         <button id="history-toggle" class="hist-toggle" title="Show / hide the games panel"
           aria-label="Toggle games panel"><span class="ico">☰</span> <span class="lbl">Games</span></button>
+        <a id="dashboard-link" class="hist-toggle" href="/dashboard.html" title="System health"
+          aria-label="System health"><span class="ico">◉</span> <span class="lbl">Health</span></a>
       </div>
     </header>
 
@@ -381,7 +383,7 @@
          added later in ⚙ Settings → Advanced. -->
     <div id="firstrun" class="firstrun-overlay" hidden>
       <form id="firstrun-form" class="firstrun-card">
-        <h2>Welcome to Tintin's AI Chess Analysis</h2>
+        <h2>Welcome to ChessCoach</h2>
         <p class="muted">Enter your chess username so we can find your games. Fill in whichever you use.</p>
         <label class="set-field">
           <span class="set-label">Lichess username</span>
@@ -650,7 +652,7 @@
         <div class="set-panel" data-panel="about">
           <div class="set-field">
             <span class="set-label">Version</span>
-            <span class="set-hint" id="set-version">Tintin's AI Chess Analysis</span>
+            <span class="set-hint" id="set-version">ChessCoach</span>
             <div class="set-llm-row">
               <button type="button" id="set-check-update" class="linklike">Check for updates</button>
               <span id="set-update-status" class="set-hint"></span>

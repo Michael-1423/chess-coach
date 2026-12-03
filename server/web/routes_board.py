@@ -138,6 +138,18 @@ def get_connectivity() -> dict:
     return {"online": _probe_online(), "local_llm": local_llm.is_enabled()}
 
 
+@router.get("/health")
+def get_health() -> dict:
+    """Full environment health report for the dashboard (`/dashboard.html`).
+
+    Every check is best-effort and degrades to a reported row, so this endpoint answers even when
+    the thing it is reporting on is broken — which is the whole point of a health page.
+    """
+    from server.web import health
+
+    return health.report()
+
+
 @router.get("/session")
 def get_session() -> dict:
     """The current review summary, or {empty: true} if nothing has been analysed yet."""

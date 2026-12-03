@@ -883,6 +883,9 @@ main {
   font-size: 13px;
 }
 .hist-toggle:hover { background: var(--panel2); }
+/* The Health link is an <a> styled as a header button — kill the default underline/visited colour. */
+a.hist-toggle { text-decoration: none; }
+a.hist-toggle:visited { color: var(--text); }
 
 .history-col { flex: 0 0 auto; width: 280px; }
 body.history-hidden .history-col { display: none; }

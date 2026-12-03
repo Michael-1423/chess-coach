@@ -1,4 +1,4 @@
-# Chess Coach
+# ChessCoach
 
 A fork of [tintins-chess-analysis](https://github.com/Chess-analysis-mcp/tintins-chess-analysis)
 that adds the full **chess.com move taxonomy** and a **Game Report** card.
@@ -105,6 +105,15 @@ Any OpenAI-compatible endpoint works (Ollama, LM Studio, vLLM, a hosted provider
 ```
 
 Open <http://127.0.0.1:8765>. Paste a PGN, or enter your Lichess/Chess.com username.
+
+**Health dashboard:** <http://127.0.0.1:8765/dashboard.html> (also the **Health** button in the
+header). It live-probes every moving part and shows a green/amber/red row for each — app + version,
+Stockfish (it runs a real depth-8 search, not just a file check), the AI endpoint (and whether your
+configured model is actually offered by it), the data folder's writability, whether `settings.json`
+was loaded, and internet reachability. Auto-refreshes every 15s. The raw JSON is at
+`GET /api/health` — point an uptime monitor at it if you want to know the *engine* is healthy too.
+(The Docker `HEALTHCHECK` deliberately stays on the cheap `/api/app-config` liveness probe instead,
+so it doesn't queue a Stockfish search every 30 seconds.)
 
 To analyse a file up front (optional third arg is your Elo, which tunes mistake thresholds):
 

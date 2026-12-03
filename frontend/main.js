@@ -1602,7 +1602,7 @@ function showAppUpdateGuide(banner, info) {
     `<ol class="sb-steps">` +
     `<li><a href="${url}" target="_blank" rel="noopener">Download the latest version</a> from the Releases page (the <code>…-macos.zip</code>).</li>` +
     `<li>Double-click the downloaded <code>.zip</code> to unzip it.</li>` +
-    `<li>Drag <b>Tintin's AI Chess Analysis.app</b> into your <b>Applications</b> folder, replacing the old one. (Any location works — it doesn't have to be Applications.)</li>` +
+    `<li>Drag <b>ChessCoach.app</b> into your <b>Applications</b> folder, replacing the old one. (Any location works — it doesn't have to be Applications.)</li>` +
     `<li>First open: right-click the app → <b>Open</b> → <b>Open</b> (macOS asks once because the app isn't Apple-signed).</li>` +
     `<li>That's it — your games, analysis, and settings carry over automatically.</li>` +
     `</ol></span>` +
@@ -2707,7 +2707,7 @@ async function openSettings() {
   modelSel.value = storedModel;
   updateAiBackendHint();
   // About tab: version, where the data lives, and a clean slate for the update check.
-  $("set-version").textContent = `Tintin's AI Chess Analysis v${data.current_version || "?"}`;
+  $("set-version").textContent = `ChessCoach v${data.current_version || "?"}`;
   $("set-data-dir").value = data.data_dir || "";
   $("set-update-status").textContent = "";
   $("set-update-detail").textContent = "";

@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ChessCoach — Health</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="theme-color" content="#161512" />
+    <!-- Self-contained on purpose: the health page must still render when main.js/styles.css are the
+         very thing that's broken. Only the favicon is external. -->
+    <style>
+      :root {
+        --bg: #161512;
+        --panel: #262421;
+        --panel2: #322f2b;
+        --line: #3d3a35;
+        --text: #e8e6e3;
+        --muted: #9c9890;
+        --accent: #629924;
+        --ok: #629924;
+        --warn: #e0a800;
+        --fail: #d33;
+        --off: #6b6862;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        background: radial-gradient(1200px 600px at 50% -10%, #23211d 0%, var(--bg) 60%);
+        color: var(--text);
+        padding: 32px 20px 56px;
+      }
+      .wrap { max-width: 860px; margin: 0 auto; }
+
+      header { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 26px; }
+      .logo { font-size: 30px; line-height: 1; }
+      h1 { font-size: 22px; margin: 0; font-weight: 650; letter-spacing: -0.01em; }
+      h1 span { color: var(--muted); font-weight: 400; }
+      .spacer { flex: 1; }
+      a.back, button.refresh {
+        font: inherit;
+        font-size: 13px;
+        color: var(--text);
+        background: var(--panel2);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 8px 14px;
+        text-decoration: none;
+        cursor: pointer;
+        transition: background 0.15s, border-color 0.15s;
+      }
+      a.back:hover, button.refresh:hover { background: #3b3833; border-color: #4d4943; }
+      button.refresh[disabled] { opacity: 0.55; cursor: default; }
+
+      /* ---- headline verdict ---- */
+      .verdict {
+        display: flex; align-items: center; gap: 16px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-left: 5px solid var(--ok);
+        border-radius: 12px;
+        padding: 18px 20px;
+        margin-bottom: 18px;
+      }
+      .verdict.warn { border-left-color: var(--warn); }
+      .verdict.fail { border-left-color: var(--fail); }
+      .verdict .dot {
+        width: 13px; height: 13px; border-radius: 50%;
+        background: var(--ok);
+        box-shadow: 0 0 0 5px rgba(98, 153, 36, 0.16);
+        flex: none;
+      }
+      .verdict.warn .dot { background: var(--warn); box-shadow: 0 0 0 5px rgba(224, 168, 0, 0.16); }
+      .verdict.fail .dot { background: var(--fail); box-shadow: 0 0 0 5px rgba(221, 51, 51, 0.16); }
+      .verdict .headline { font-size: 17px; font-weight: 600; }
+      .verdict .sub { font-size: 13px; color: var(--muted); margin-top: 3px; }
+      .pills { display: flex; gap: 8px; margin-left: auto; flex-wrap: wrap; }
+      .pill {
+        font-size: 12px; padding: 4px 10px; border-radius: 999px;
+        background: var(--panel2); color: var(--muted); border: 1px solid var(--line);
+        font-variant-numeric: tabular-nums;
+      }
+      .pill b { color: var(--text); }
+
+      /* ---- check rows ---- */
+      .checks { display: grid; gap: 10px; }
+      .check {
+        display: grid;
+        grid-template-columns: 10px 1fr auto;
+        gap: 14px;
+        align-items: start;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 11px;
+        padding: 15px 18px;
+        animation: fade 0.28s ease both;
+      }
+      @keyframes fade { from { opacity: 0; transform: translateY(4px); } }
+      .check .bar { width: 10px; border-radius: 4px; align-self: stretch; background: var(--off); }
+      .check[data-status="ok"] .bar { background: var(--ok); }
+      .check[data-status="warn"] .bar { background: var(--warn); }
+      .check[data-status="fail"] .bar { background: var(--fail); }
+      .check .name { font-size: 14.5px; font-weight: 600; display: flex; align-items: center; gap: 9px; }
+      .check .tag {
+        font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase;
+        padding: 2px 7px; border-radius: 5px; font-weight: 700;
+        background: rgba(107, 104, 98, 0.22); color: var(--off);
+      }
+      .check[data-status="ok"] .tag { background: rgba(98, 153, 36, 0.18); color: #86c93c; }
+      .check[data-status="warn"] .tag { background: rgba(224, 168, 0, 0.18); color: var(--warn); }
+      .check[data-status="fail"] .tag { background: rgba(221, 51, 51, 0.18); color: #ff6b6b; }
+      .check .detail { font-size: 13px; color: var(--muted); margin-top: 5px; line-height: 1.5; }
+      .check .detail code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 12px; background: var(--panel2); padding: 1px 5px; border-radius: 4px;
+        color: #cfccc7;
+      }
+      .check .meta {
+        display: flex; flex-wrap: wrap; gap: 6px 14px;
+        margin-top: 9px; font-size: 11.5px; color: #7e7a74;
+        font-variant-numeric: tabular-nums;
+      }
+      .check .meta span { display: inline-flex; gap: 5px; }
+      .check .meta b { color: #a8a49d; font-weight: 600; }
+      .check .ms { font-size: 11.5px; color: #6b6862; font-variant-numeric: tabular-nums; padding-top: 3px; }
+
+      footer { margin-top: 26px; font-size: 12px; color: #6b6862; display: flex; gap: 16px; flex-wrap: wrap; }
+      .err {
+        background: rgba(221, 51, 51, 0.1); border: 1px solid rgba(221, 51, 51, 0.4);
+        color: #ff9a9a; padding: 14px 16px; border-radius: 10px; font-size: 13px; margin-bottom: 16px;
+      }
+      @media (max-width: 560px) {
+        .check { grid-template-columns: 8px 1fr; }
+        .check .ms { display: none; }
+        .pills { margin-left: 0; width: 100%; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <div class="logo">♟</div>
+        <h1>ChessCoach <span>· system health</span></h1>
+        <div class="spacer"></div>
+        <button class="refresh" id="refresh" type="button">Refresh</button>
+        <a class="back" href="/">← Back to board</a>
+      </header>
+
+      <div id="verdict" class="verdict">
+        <div class="dot"></div>
+        <div>
+          <div class="headline" id="headline">Checking…</div>
+          <div class="sub" id="sub">Probing the engine, AI endpoint and storage.</div>
+        </div>
+        <div class="pills" id="pills"></div>
+      </div>
+
+      <div id="error"></div>
+      <div class="checks" id="checks"></div>
+
+      <footer>
+        <span id="checked-at"></span>
+        <span>Auto-refreshes every 15s</span>
+      </footer>
+    </div>
+
+    <script type="module">
+      const REFRESH_MS = 15000;
+      const ORDER = { fail: 0, warn: 1, ok: 2, off: 3 };
+      const TAG = { ok: "ok", warn: "warn", fail: "fail", off: "off" };
+
+      const $ = (id) => document.getElementById(id);
+
+      function metaRows(meta) {
+        const bits = [];
+        if (meta.version) bits.push(`<span><b>version</b> ${esc(meta.version)}</span>`);
+        if (meta.python) bits.push(`<span><b>python</b> ${esc(meta.python)}</span>`);
+        if (meta.games_analysed !== undefined)
+          bits.push(`<span><b>games</b> ${meta.games_analysed}</span>`);
+        if (meta.path) bits.push(`<span><b>path</b> ${esc(meta.path)}</span>`);
+        if (meta.base_url) bits.push(`<span><b>endpoint</b> ${esc(meta.base_url)}</span>`);
+        if (meta.threads !== undefined)
+          bits.push(`<span><b>threads</b> ${meta.threads}</span>`);
+        if (meta.hash_mb !== undefined) bits.push(`<span><b>hash</b> ${meta.hash_mb} MB</span>`);
+        if (meta.pool !== undefined) bits.push(`<span><b>pool</b> ${meta.pool}</span>`);
+        if (meta.cached_analyses !== undefined)
+          bits.push(`<span><b>cached analyses</b> ${meta.cached_analyses}</span>`);
+        if (meta.history_games !== undefined)
+          bits.push(`<span><b>history lines</b> ${meta.history_games}</span>`);
+        return bits.join("");
+      }
+
+      function esc(value) {
+        return String(value).replace(/[&<>"']/g, (c) => (
+          { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
+        ));
+      }
+
+      function render(data) {
+        const checks = [...(data.checks || [])].sort(
+          (a, b) => (ORDER[a.status] ?? 9) - (ORDER[b.status] ?? 9)
+        );
+
+        $("checks").innerHTML = checks
+          .map(
+            (c, i) => `
+            <div class="check" data-status="${c.status}" style="animation-delay:${i * 35}ms">
+              <div class="bar"></div>
+              <div>
+                <div class="name">${esc(c.label)} <span class="tag">${TAG[c.status] || c.status}</span></div>
+                <div class="detail">${esc(c.detail)}</div>
+                ${metaRows(c.meta) ? `<div class="meta">${metaRows(c.meta)}</div>` : ""}
+              </div>
+              <div class="ms">${c.ms != null ? c.ms + " ms" : ""}</div>
+            </div>`
+          )
+          .join("");
+
+        const verdict = $("verdict");
+        verdict.className = "verdict " + (data.status === "ok" ? "" : data.status);
+        const failing = checks.filter((c) => c.status === "fail").length;
+        const warning = checks.filter((c) => c.status === "warn").length;
+        $("headline").textContent =
+          data.status === "ok"
+            ? "All systems go"
+            : data.status === "warn"
+              ? "Running, with warnings"
+              : "Something needs attention";
+        $("sub").textContent =
+          data.status === "ok"
+            ? `${checks.filter((c) => c.status === "ok").length} of ${checks.length} checks passed.`
+            : [failing ? `${failing} failing` : "", warning ? `${warning} warning(s)` : ""]
+                .filter(Boolean)
+                .join(" · ");
+
+        const counts = data.counts || {};
+        $("pills").innerHTML = ["ok", "warn", "fail", "off"]
+          .filter((k) => counts[k])
+          .map((k) => `<span class="pill"><b>${counts[k]}</b> ${k}</span>`)
+          .join("");
+        $("checked-at").textContent = `Last checked ${new Date().toLocaleTimeString()}`;
+        $("error").innerHTML = "";
+      }
+
+      async function load() {
+        const btn = $("refresh");
+        btn.disabled = true;
+        try {
+          const resp = await fetch("/api/health", { cache: "no-store" });
+          if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+          render(await resp.json());
+        } catch (err) {
+          $("error").innerHTML = `<div class="err"><b>Could not reach /api/health.</b><br />
+            ${esc(err.message)} — the server may be restarting. Retrying automatically.</div>`;
+          $("headline").textContent = "Cannot reach the server";
+          $("sub").textContent = "The health endpoint did not answer.";
+          $("verdict").className = "verdict fail";
+        } finally {
+          btn.disabled = false;
+        }
+      }
+
+      $("refresh").addEventListener("click", load);
+      load();
+      setInterval(load, REFRESH_MS);
+    </script>
+  </body>
+</html>

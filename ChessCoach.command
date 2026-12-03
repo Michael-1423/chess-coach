@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Tintin's AI Chess Analysis — double-click launcher (macOS / Linux).
+# ChessCoach — double-click launcher (macOS / Linux).
 #
 # First run: installs everything (uv + Stockfish + deps) via ./install.sh.
 # Every run: starts the board and opens your most recent Lichess game in the browser.
@@ -99,10 +99,10 @@ if curl -fsS "${URL}/api/app-config" >/dev/null 2>&1; then
   if [ -d ".git" ]; then
     # Dev checkout: don't re-attach to the old instance — stop it and start fresh so this launch runs
     # the latest code (and a clean Snowie chat). End-user installs (no .git) keep the reuse shortcut.
-    echo "Restarting Tintin's AI Chess Analysis with the latest code…"
+    echo "Restarting ChessCoach with the latest code…"
     free_port
   else
-    echo "Tintin's AI Chess Analysis is already running — opening ${URL}"
+    echo "ChessCoach is already running — opening ${URL}"
     open "$URL" 2>/dev/null || xdg-open "$URL" 2>/dev/null || true
     close_window
     exit 0
@@ -163,7 +163,7 @@ fi
 
 # First-run install: no uv, or the project env hasn't been built yet.
 if ! command -v uv >/dev/null 2>&1 || [ ! -d ".venv" ]; then
-  echo "First-time setup — installing Tintin's AI Chess Analysis (this happens only once)…"
+  echo "First-time setup — installing ChessCoach (this happens only once)…"
   # Non-interactive: the user is watching the browser splash, not this window, so the installer must
   # NOT stop at its username prompt (that would hang first-run — the server would never start). The
   # username is collected on the app's first-run screen instead.
@@ -171,7 +171,7 @@ if ! command -v uv >/dev/null 2>&1 || [ ! -d ".venv" ]; then
   export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
 fi
 
-echo "Starting Tintin's AI Chess Analysis… close the browser tab (or this window) to quit."
+echo "Starting ChessCoach… close the browser tab (or this window) to quit."
 # Run in the foreground (not exec) so we can close this window once the server exits — which the
 # server does automatically a few seconds after the browser tab is closed (app-liveness watchdog).
 # CHESS_WEB_OPEN=0: the splash tab above redirects to the board itself, so don't open another.
