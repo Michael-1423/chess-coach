@@ -105,6 +105,12 @@ class _EnginePool:
         for attempt in range(max(1, config.ENGINE_POOL_SIZE) + 1):
             eng = self._pool.get()
             try:
+                # Clear the hash before every search. Without this, an engine's result depends
+                # on which positions it happened to search before, so a sweep fanned out across
+                # the pool gives slightly different evals than a serial one (and the same game
+                # reviewed twice can disagree). Clearing makes every position independent of
+                # history, so results are reproducible regardless of pool size or ordering.
+                eng.configure({"Clear Hash": None})
                 infos = eng.analyse(
                     board, chess.engine.Limit(depth=depth), multipv=multipv
                 )

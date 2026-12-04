@@ -255,13 +255,22 @@ SWEEP_DEPTH: int = int(os.environ.get("CHESS_SWEEP_DEPTH", "16"))
 
 DEFAULT_MULTIPV: int = int(os.environ.get("CHESS_DEFAULT_MULTIPV", "1"))
 
-# Engine process pool size. 1-2 is plenty for a single-user local tool. Default 2 so the
-# web /evaluate route and a concurrent MCP call don't serialise behind one engine.
-ENGINE_POOL_SIZE: int = int(os.environ.get("CHESS_ENGINE_POOL_SIZE", "2"))
+# Engine process pool size. A full-game review fans every ply out across this pool, so it is
+# the main throughput knob: N engines review a game ~N times faster. Default 4 (a good fit for
+# an 8-10 core laptop while leaving headroom for the browser). Also lets the web /evaluate route
+# and a concurrent MCP call run without serialising behind one engine.
+ENGINE_POOL_SIZE: int = int(os.environ.get("CHESS_ENGINE_POOL_SIZE", "4"))
 
-# Per-engine UCI options.
-ENGINE_THREADS: int = int(os.environ.get("CHESS_ENGINE_THREADS", "2"))
+# Per-engine UCI options. Threads=1 is deliberate: Stockfish's lazy-SMP scales poorly at the
+# shallow depths a review uses, and running N single-threaded engines in parallel beats one
+# multi-threaded engine by a wide margin (measured ~3x on an M4). Raise only if you also lower
+# ENGINE_POOL_SIZE.
+ENGINE_THREADS: int = int(os.environ.get("CHESS_ENGINE_THREADS", "1"))
 ENGINE_HASH_MB: int = int(os.environ.get("CHESS_ENGINE_HASH_MB", "128"))
+
+# How many positions a full-game sweep evaluates concurrently. Clamped to ENGINE_POOL_SIZE
+# (there is no point queueing for engines that don't exist).
+SWEEP_WORKERS: int = int(os.environ.get("CHESS_SWEEP_WORKERS", "4"))
 
 # Centipawn magnitude treated as "mate-equivalent" when converting mate scores.
 MATE_SCORE_CP: int = 10000

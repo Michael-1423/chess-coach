@@ -122,6 +122,7 @@ def _check_engine() -> dict[str, Any]:
             "threads": config.ENGINE_THREADS,
             "hash_mb": config.ENGINE_HASH_MB,
             "pool": config.ENGINE_POOL_SIZE,
+            "sweep_workers": config.SWEEP_WORKERS,
             "score": score,
         },
     )
