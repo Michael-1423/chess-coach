@@ -21,11 +21,12 @@
   --puzzle-accent: #4a90c2;
   --puzzle-partial: #d9a441;
   /* Board scales with viewport height but caps out — and never takes more than ~half the viewport
-     width, so on smaller laptops the board and the analysis column still fit side by side (the
-     board stays pinned; see .board-col). This is the *default*; the drag handle between the board
-     and the analysis column (.col-resizer) overrides it via --board-user (a px value, clamped +
-     persisted in JS), and a double-click on the handle clears the override to fall back here. */
-  --board-default: min(68vh, 660px, 48vw);
+     width, so on smaller laptops the board and the analysis pane still fit side by side. This is
+     the *default*; the drag handle between the board and the analysis pane (.col-resizer) overrides
+     it via --board-user (a px value, clamped + persisted in JS), and a double-click on the handle
+     clears the override to fall back here. The height budget subtracts the header, the main
+     padding, and the rest of the board column (win graph 90 + controls 77 + status 29 + 3 gaps). */
+  --board-default: min(calc(100vh - var(--header-h) - 28px - 200px), 820px, calc(100vw - 36px - 16px - 190px - 450px - 16px - 28px));
   --board-size: var(--board-user, var(--board-default));
   /* Height reserved for the pinned (sticky) header, so the sticky board column starts below it
      instead of tucking underneath. */
@@ -163,54 +164,242 @@ header h1 { font-size: 23px; font-weight: 700; margin: 0; }
 }
 .setup-banner .sb-x:hover { opacity: 1; }
 
-main {
+/* Three columns: a narrow vertical player pane, the board (as big as fits), and the analysis
+   panel. The player names + clocks live in the LEFT pane rather than stacked above the board, so
+   the board gets the full height of the viewport instead of the ~660px it had when a scoreboard,
+   a report card and a clock strip were piled on top of it. */
+.d-main {
   display: flex;
-  gap: 24px;
-  padding: 20px;
   align-items: flex-start;
-  flex-wrap: nowrap;
+  gap: 16px;
+  padding: 14px 18px;
+  max-width: 1680px;
+  margin: 0 auto;
 }
+/* The puzzle rail and the resize handle are also children of <main>; they're out of the flow
+   (the rail is `hidden` outside puzzle mode, the handle is `position: fixed`). */
+.d-main > .puzzle-rail { flex: none; }
 
-/* The board column is pinned to the top of the viewport so the board stays in view while you
-   scroll the (taller) analysis column beside it. If the column is ever taller than the viewport
-   (a short window) it scrolls internally rather than pushing the board off-screen. */
-.board-col {
+/* --- left: vertical player pane --------------------------------------------------------- */
+.d-players {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  flex: 0 0 auto;
-  position: sticky;
-  top: var(--header-h);
-  align-self: flex-start;
-  max-height: calc(100vh - var(--header-h) - 12px);
-  overflow-y: auto;
-  overflow-x: hidden;
-  padding-right: 2px;
-  /* The internal scrollbar (this column overflows on tall boards / short windows) used to make the
-     panel's effective width diverge per browser: Chrome overlays it (floats over the right edge, so
-     the fixed separator lands on top of it) while Firefox reserves a gutter (narrowing the panel).
-     Reserve the gutter *always* so (a) the board is never clipped and there's no appear/disappear
-     layout shift, and (b) a thin, in-box scrollbar is used in both engines instead of a floating
-     overlay. The separator is then measured off the panel's real right edge (positionResizer in
-     main.js), so it clears the reserved gutter in every browser. See issue #5. */
-  scrollbar-gutter: stable;
-  scrollbar-width: thin;
-  scrollbar-color: var(--panel2) transparent;
+  flex: 0 0 190px;
+  width: 190px;
+  /* Stretch to the board column's height so the two cards hug the board's top and bottom edges. */
+  align-self: stretch;
+  min-height: 0;
 }
-.board-col::-webkit-scrollbar { width: 8px; }
-.board-col::-webkit-scrollbar-track { background: transparent; }
-.board-col::-webkit-scrollbar-thumb {
+.d-player {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-left: 3px solid transparent;
+  border-radius: 6px;
+  padding: 10px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+/* The side whose clock is running gets the accent edge, chess.com style. */
+.d-player--run { border-left-color: var(--accent); background: var(--panel2); }
+.d-player-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.d-avatar {
+  width: 26px; height: 26px; flex: none;
+  border-radius: 50%;
   background: var(--panel2);
-  border-radius: 4px;
+  border: 1px solid var(--line);
+  display: grid; place-items: center;
+  font-size: 12px; font-weight: 700; color: var(--muted);
 }
-/* On a short window the column's content can exceed max-height. Don't let flex shrink the
-   children to fit — the board/controls are floored by their content, but the win graph holds
-   only an <svg> (min-content ~0), so without this ALL the overflow shrinkage lands on the graph
-   and collapses it to a sliver. Keep their sizes and let the column scroll instead (the intended
-   last-resort fallback). */
-.board-col > * { flex-shrink: 0; }
+.d-pinfo { display: flex; flex-direction: column; min-width: 0; }
+.d-pname {
+  font-size: 13px; font-weight: 600; color: var(--text);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.d-pelo { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.d-pclock {
+  font-size: 22px; font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+.d-pclock--low { color: var(--blunder); }
+.d-captured { font-size: 12px; color: var(--muted); letter-spacing: 0.06em; }
+
+/* The shared row between the two player cards: result, time control, and both accuracies. It
+   absorbs the pane's slack so the two cards hug the top and bottom of the board. */
+.d-shared {
+  flex: 1 1 auto;
+  min-height: 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 2px;
+}
+.d-shared-line {
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  opacity: 0.7;
+  text-align: center;
+}
+.d-shared-acc {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 5px;
+  font-variant-numeric: tabular-nums;
+}
+.d-shared-acc-v { font-size: 15px; font-weight: 600; color: var(--text); }
+.d-shared-acc-v--b { color: var(--muted); }
+.d-shared-acc-k {
+  font-size: 9.5px; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--muted); opacity: 0.7;
+}
+
+/* --- middle: board column --------------------------------------------------------------- */
+.d-board-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  /* Pinned to the board's own width. Letting it grow/shrink made the column narrower than the
+     board (387px around a 588px board), which pushed the controls into two rows and overflowed
+     the viewport. The board's width is authoritative; the side pane takes what's left. */
+  flex: 0 0 var(--col-width);
+  width: var(--col-width);
+  min-width: 0;
+  /* The board column no longer scrolls: everything that used to overflow it now lives in the
+     right pane's tabs. Keeping it non-scrolling is what lets the board size itself off the
+     viewport height instead of off a scroll container. */
+}
 
 .board-wrap { display: flex; gap: 8px; }
+
+/* --- right: collapsible bar + tabs + pinned insights ------------------------------------ */
+.d-side {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  /* `flex-basis: auto` so the pane takes the space the board column leaves. A px basis (450px)
+     made the pane *shrink* to 294px, because the board column's --col-width already over-reserves
+     the row; `auto` lets the pane claim the real remainder. The pane's width is stable across tab
+     switches because the board column is pinned to --col-width, not to its content. */
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+  /* Match the board column's height so Insights lands on the board's bottom edge. */
+  max-height: calc(100vh - var(--header-h) - 28px);
+  /* Stretch to the row's height (the board column sets it) so the pane's bottom edge lines up
+     with the board's, instead of stopping short and leaving a ragged gap. */
+  align-self: stretch;
+}
+/* The flex children of .d-side are the #bar / #tabs / #insights wrappers, not the components
+   inside them — so the shrink has to be declared on the wrappers or the pane overflows. */
+.d-side > #bar { flex: none; }
+.d-side > #tabs { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+/* Insights is pinned to the bottom: it takes its natural height and the tabs absorb the slack. */
+.d-side > #insights { flex: none; }
+
+/* Collapsible app chrome: the game-source switch, the game list, and Settings. Collapsed to a
+   single 32px row so the board keeps the space; expands in place. */
+.d-bar { background: var(--panel); border-radius: 6px; overflow: hidden; }
+.d-bar-head {
+  width: 100%; display: flex; align-items: center; gap: 8px;
+  background: none; border: 0; cursor: pointer;
+  padding: 8px 12px; color: var(--text); text-align: left;
+  font-size: 13px;
+}
+.d-bar-head:hover { background: var(--panel2); }
+.d-bar-ico { color: var(--muted); font-size: 13px; }
+.d-bar-title { font-weight: 600; }
+.d-bar-sub {
+  flex: 1 1 auto; min-width: 0;
+  font-size: 11.5px; color: var(--muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.d-bar-chev { color: var(--muted); font-size: 11px; transition: transform .12s; }
+.d-bar--open .d-bar-chev { transform: rotate(180deg); }
+/* The body scrolls rather than growing the pane, so opening the drawer never pushes the board. */
+.d-bar-body {
+  border-top: 1px solid var(--line);
+  padding: 10px 12px 11px;
+  max-height: 34vh; overflow-y: auto;
+}
+.d-bar-body[hidden] { display: none; }
+.d-bar-foot { display: flex; gap: 6px; margin-top: 9px; }
+.d-bar-btn {
+  flex: 1 1 0; background: var(--panel2); border: 1px solid var(--line);
+  color: var(--muted); border-radius: 6px; padding: 5px 8px;
+  font-size: 11.5px; font-weight: 600; cursor: pointer;
+}
+.d-bar-btn:hover { color: var(--text); border-color: var(--accent); }
+
+/* Tabbed analysis panes. */
+.d-tabs {
+  background: var(--panel); border-radius: 6px; padding: 12px;
+  display: flex; flex-direction: column;
+  min-height: 0; flex: 1 1 auto;
+}
+.d-tabbar { display: flex; gap: 4px; margin-bottom: 10px; flex: none; }
+.d-tab {
+  flex: 1 1 0; background: var(--panel2); border: 1px solid var(--line);
+  color: var(--muted); border-radius: 6px; padding: 5px 8px;
+  font-size: 12px; font-weight: 600; cursor: pointer;
+}
+.d-tab:hover { color: var(--text); }
+.d-tab.on { background: var(--accent); border-color: var(--accent); color: #10130c; }
+.d-pane { overflow-y: auto; min-height: 0; flex: 1 1 auto; }
+.d-pane[hidden] { display: none; }
+
+/* Insights pinned to the bottom of the right pane: the "what this says about you" strip is
+   always visible without stealing a tab. */
+.d-insights { background: var(--panel); border-radius: 6px; padding: 10px 12px; }
+.d-insights .insights-head { margin-bottom: 7px; }
+.d-insights .insights-head h2 {
+  font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);
+}
+.d-insights .insights-head select {
+  background: var(--panel2); border: 1px solid var(--line); color: var(--muted);
+  border-radius: 5px; padding: 2px 5px; font-size: 11px; cursor: pointer;
+}
+.d-insights .insights-head select:hover { color: var(--text); }
+.d-insights .insights-body { max-height: 30vh; overflow-y: auto; }
+
+/* Below ~1180px the three columns stop fitting; drop the player pane to a horizontal strip
+   above the board rather than letting the board shrink to nothing. */
+
+/* Between 1180px and ~1400px the fixed 450px pane plus a 190px player strip leaves the board too
+   little room, so let the pane shrink before the board does. */
+@media (max-width: 1400px) {
+  :root {
+    --board-default: min(calc(100vh - var(--header-h) - 28px - 200px), 820px, calc(100vw - 36px - 16px - 190px - 380px - 16px - 28px));
+  }
+  .d-side { flex: 1 1 380px; width: auto; min-width: 300px; }
+}
+
+@media (max-width: 1180px) {
+  .d-main { flex-wrap: wrap; }
+  .d-players {
+    order: -1;
+    flex: 1 0 100%;
+    width: auto;
+    flex-direction: row;
+    align-items: stretch;
+  }
+  .d-player { flex: 1 1 0; }
+  .d-shared { flex: 0 0 auto; min-height: 0; padding: 0 8px; }
+  /* The player strip now sits above the board instead of beside it, so it eats vertical budget
+     rather than horizontal. Cap the pane to what is left below the strip so it scrolls internally
+     instead of pushing the page past the viewport. */
+  .d-side { max-height: calc(100vh - var(--header-h) - 28px - 112px); }
+  /* The strip (~96px) is now above the board, so subtract it from the board's height budget. */
+  :root {
+    --board-default: min(calc(100vh - var(--header-h) - 28px - 200px - 112px), 820px, calc(100vw - 36px - 16px - 380px - 16px - 28px));
+  }
+}
 
 /* --- clocks (chess.com-style, one box per side) --- */
 /* Sits in the same flex row as the eval bar, to the LEFT of it, so the two read as one column of
@@ -262,6 +451,9 @@ main {
 .cg-wrap {
   width: var(--board-size);
   height: var(--board-size);
+  /* The board column is a flex item that absorbs the row's slack, so without this the board
+     would be squeezed below --board-size whenever the side pane is wide. */
+  flex: none;
 }
 
 /* iPad-split-view-style drag handle that sits in the gap between the board column and the
@@ -271,7 +463,9 @@ main {
 .col-resizer {
   position: fixed;
   top: var(--header-h);
-  left: calc(20px + var(--col-width) + 6px);
+  /* Sits in the gap between the board column and the analysis pane: main's 18px padding + the
+     player pane (190px) + the 16px column gap + the board column's width. */
+  left: calc(18px + 190px + 16px + var(--col-width) + 4px);
   height: calc(100vh - var(--header-h) - 12px);
   width: 14px;
   display: flex;
@@ -364,7 +558,9 @@ main {
 /* Sits directly under the win graph, in the board column, because it describes the position on
    the board. Three fixed rows so the column height doesn't jump as lines come and go. */
 .lines-panel {
-  width: var(--col-width);
+  /* Fills whatever pane it's in — it lives in the right pane's Analysis tab now, not under the
+     board, so it must not be pinned to the board column's width. */
+  width: 100%;
   background: #14130f;
   border-radius: 5px;
   padding: 6px 8px 7px;
@@ -481,10 +677,13 @@ main {
   display: flex;
   gap: 14px;
   align-items: center;
-  flex-wrap: wrap;
+  /* Wrapping pushed the row to two lines (154px) on narrower windows, which broke the board's
+     height budget and made the page scroll. Let the groups shrink instead. */
+  flex-wrap: nowrap;
   max-width: var(--col-width);
+  min-width: 0;
 }
-.ctrl-group { display: flex; gap: 6px; }
+.ctrl-group { display: flex; gap: 6px; min-width: 0; }
 .controls button {
   background: var(--panel);
   color: var(--text);
@@ -493,6 +692,7 @@ main {
   padding: 6px 12px;
   cursor: pointer;
   font-size: 13px;
+  white-space: nowrap;
 }
 .controls button:hover { background: var(--panel2); }
 .controls button:disabled { opacity: 0.4; cursor: default; }
@@ -524,7 +724,7 @@ main {
 }
 
 .comment {
-  max-width: var(--col-width);
+  max-width: 100%;
   font-size: 14px;
   line-height: 1.45;
   color: var(--text);
@@ -543,7 +743,7 @@ main {
   min-height: 20px;
   margin-top: 18px;
   font-size: 14px;
-  max-width: var(--col-width);
+  max-width: 100%;
 }
 /* De-emphasised at the bottom of the analysis column: no empty panel when there's no verdict. */
 .verdict:empty { display: none; }
@@ -574,7 +774,7 @@ main {
   background: var(--panel);
   border-radius: 8px;
   padding: 10px 14px;
-  max-width: var(--col-width);
+  max-width: 100%;
   display: flex;
   align-items: center;
   gap: 18px;
@@ -623,7 +823,7 @@ main {
 .report-card {
   background: var(--panel);
   border-radius: 8px;
-  max-width: var(--col-width);
+  max-width: 100%;
   overflow: hidden;
 }
 .report-card > summary {
@@ -717,7 +917,7 @@ main {
 .rc-chip.book { background: var(--book); color: #161512; }
 
 /* --- AI coach summary (top of the analysis column) ---------------------- */
-.coach-ai-wrap { max-width: var(--col-width); }
+.coach-ai-wrap { max-width: 100%; }
 .coach-ai-btn {
   width: 100%;
   background: #322f4a;
@@ -775,16 +975,8 @@ main {
 }
 .coach-ai-refresh:hover { opacity: 1; transform: rotate(90deg); }
 
-.side-col { flex: 0 1 380px; width: 380px; min-width: 0; }
-/* Widen the analysis/chat column on wide windows (the board caps at --board-size, so there's dead
-   space to spare) — mirrors the puzzle-rail steps. It can still flex-shrink if the board + Games
-   column leave less room. */
-@media (min-width: 1500px) {
-  .side-col { flex-basis: 440px; width: 440px; }
-}
-@media (min-width: 1900px) {
-  .side-col { flex-basis: 520px; width: 520px; }
-}
+/* The analysis panes now live inside the right pane's tabs (.d-tabs), so the old fixed-width
+   column rules are gone; the pane's width comes from the .d-main grid. */
 .side-col h2 { font-size: 15px; margin: 0 0 8px; }
 
 /* --- end-of-game coach blurb -------------------------------------------- */
@@ -1007,23 +1199,14 @@ main {
 a.hist-toggle { text-decoration: none; }
 a.hist-toggle:visited { color: var(--text); }
 
-.history-col { flex: 0 0 auto; width: 280px; }
-body.history-hidden .history-col { display: none; }
-/* Highlight the whole Games panel while a .pgn file is dragged over it (drop to analyze). */
-.history-col.drag-over {
+/* The game list now lives inside the collapsible bar's body (#history-col), which is the drop
+   target for .pgn files. It has no column of its own any more. */
+#history-col.drag-over {
   outline: 2px dashed var(--accent);
   outline-offset: -4px;
   border-radius: 8px;
   background: rgba(98, 153, 36, 0.08); /* --accent at low alpha */
 }
-
-.hist-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
-.hist-head h2 { font-size: 15px; margin: 0; }
-.hist-x {
-  background: none; border: none; color: var(--muted);
-  font-size: 18px; line-height: 1; cursor: pointer; padding: 0 4px;
-}
-.hist-x:hover { color: var(--text); }
 
 /* segmented My games | Lichess control */
 .seg { display: flex; gap: 0; margin-bottom: 10px; border: 1px solid #000; border-radius: 6px; overflow: hidden; }
@@ -1228,47 +1411,17 @@ body.history-hidden .history-col { display: none; }
 }
 
 /* --- responsive: smaller laptops / windows -------------------------------------------------
-   The third (Games) column needs ~1400px to sit beside the board + analysis columns. Below that
-   it becomes an off-canvas drawer that slides in from the right (toggled by ☰ Games / closed by ×
-   or by opening a game), so it's always reachable instead of being pushed off-screen. */
+   The game list no longer has a column of its own — it lives inside the collapsible bar at the
+   top of the right pane, so there is nothing to push off-screen and no drawer to slide in. */
 @media (max-width: 1400px) {
   header { flex-wrap: wrap; row-gap: 6px; }
-  .history-col {
-    position: fixed;
-    top: 0;
-    right: 0;
-    z-index: 95;
-    width: min(340px, 88vw);
-    height: 100vh;
-    height: 100dvh;
-    margin: 0;
-    padding: 16px 16px 24px;
-    background: var(--panel);
-    border-left: 1px solid #000;
-    box-shadow: -10px 0 30px rgba(0, 0, 0, 0.55);
-    overflow-y: auto;
-    transform: translateX(0);
-    transition: transform 0.22s ease;
-  }
-  /* Override the global display:none so the panel can slide out of view (and back in). */
-  body.history-hidden .history-col {
-    display: block;
-    transform: translateX(100%);
-    box-shadow: none;
-  }
 }
 
-/* Very narrow: stack the board over the analysis column and stop pinning the board (a pinned
-   board would eat most of the height on a tiny window). */
+/* Very narrow: stack the board over the analysis pane. */
 @media (max-width: 640px) {
-  main { flex-direction: column; }
-  .board-col {
-    position: static;
-    max-height: none;
-    overflow: visible;
+  .d-board-col {
     width: 100%;
   }
-  .side-col { width: 100%; flex-basis: auto; }
   /* Columns stack, so there's no left/right boundary to drag. */
   .col-resizer { display: none; }
 }
@@ -1383,9 +1536,9 @@ body.puzzle-mode .lines-panel,
 body.puzzle-mode .controls,
 body.puzzle-mode #scoreboard,
 body.puzzle-mode #report-card,
-body.puzzle-mode .board-col > #status,
-body.puzzle-mode .side-col,
-body.puzzle-mode .history-col,
+body.puzzle-mode .d-board-col > #status,
+body.puzzle-mode .d-players,
+body.puzzle-mode .d-side,
 body.puzzle-mode #game-meta,
 body.puzzle-mode #history-toggle { display: none !important; }
 body.puzzle-mode .puzzle-rail { display: flex; }
@@ -1393,19 +1546,16 @@ body.puzzle-mode .puzzle-rail { display: flex; }
    it normally budgets for (--col-width = board + 28) is hidden here, so re-anchor the handle to the
    board's real right edge instead of 28px past it. */
 body.puzzle-mode .col-resizer {
-  left: calc(20px + var(--board-size) + 6px);
-  /* Box the handle to the board's exact vertical extent (board col starts at header + main's 20px
-     top padding and is board-size tall) so the centered grip lines up with the board's center,
-     instead of the viewport's. */
-  top: calc(var(--header-h) + 20px);
+  left: calc(18px + var(--board-size) + 6px);
+  /* Box the handle to the board's exact vertical extent (the board column starts at the header +
+     .d-main's 14px top padding and is board-size tall) so the centered grip lines up with the
+     board's center, instead of the viewport's. */
+  top: calc(var(--header-h) + 14px);
   height: var(--board-size);
 }
 /* In puzzle mode the board column holds ONLY the board (the graph/controls/comments that make the
-   analysis column tall are hidden). The analysis-mode internal scroll (overflow-y:auto + capped
-   max-height) then has nothing to scroll to, but sub-pixel rounding of the board height against the
-   cap still sprouts an ugly vertical scrollbar down the board's edge at certain window sizes. Drop
-   the scroll box here — let the page scroll if a huge board ever exceeds the viewport. */
-body.puzzle-mode .board-col { overflow: visible; max-height: none; }
+   analysis column tall are hidden), so there is nothing to scroll. */
+body.puzzle-mode .d-board-col { overflow: visible; max-height: none; }
 /* The rail's panels set `display: flex`, which would otherwise beat the UA `[hidden]` rule (equal
    specificity, later source order) and leave a hidden panel visible — so toggling `.hidden` in JS
    wouldn't actually hide it. Make the hidden attribute win inside the rail. */
@@ -1852,15 +2002,19 @@ body.puzzle-mode .board-col { overflow: visible; max-height: none; }
   .setup-banner { padding: 8px var(--phone-gutter); font-size: 13px; }
 
   /* --- one column, reordered --- */
-  main {
+  .d-main {
+    display: flex;
     flex-direction: column;
     align-items: stretch;
     gap: 10px;
     padding: 8px var(--phone-gutter) calc(var(--toolbar-h) + env(safe-area-inset-bottom) + 16px);
   }
-  body.puzzle-mode main { padding-bottom: 24px; }
-  .board-col,
-  .side-col { display: contents; }
+  body.puzzle-mode .d-main { padding-bottom: 24px; }
+  /* The three columns become `display: contents` so their children can be reordered into one
+     column with `order`. */
+  .d-board-col,
+  .d-side,
+  .d-players { display: contents; }
   .board-wrap { order: 1; gap: 6px; }
   .pz-review-nav { order: 2; margin-top: 0; }
   .pz-review-nav[hidden] { display: none; }
@@ -1872,9 +2026,13 @@ body.puzzle-mode .board-col { overflow: visible; max-height: none; }
   #graph-wrap { order: 8; }
   #scoreboard { order: 9; }
   #coach-toggle, #coach, .coach-ai-wrap { order: 10; }
-  .side-col > h2 { order: 11; margin: 4px 0 0; }
   #mistakes { order: 12; }
   .chat-panel { order: 13; }
+  /* The tabbed pane and the collapsible bar are desktop affordances; on a phone everything is
+     already in one scrolling column, so unwrap them. */
+  .d-tabs, .d-pane, .d-bar, .d-bar-body { display: contents; }
+  .d-tabbar, .d-bar-head, .d-bar-foot { display: none; }
+  #insights { order: 14; }
 
   /* --- board --- */
   #evalbar { width: var(--phone-evalbar); flex: none; }

@@ -11,6 +11,8 @@ Terminal positions (checkmate/stalemate/draw) are scored directly without the en
 from __future__ import annotations
 
 import io
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Callable
 
@@ -81,6 +83,52 @@ def _evaluate_position(board: chess.Board, *, depth: int) -> _PosEval:
         is_terminal=False,
         second_win_stm=second_win,
     )
+
+
+def _evaluate_positions(
+    boards: list[chess.Board],
+    *,
+    depth: int,
+    on_progress: Callable[[int], None] | None = None,
+) -> list[_PosEval]:
+    """Evaluate `boards` in order, fanning the work out across the engine pool.
+
+    Order is preserved in the result. Each engine is single-threaded, so running N of them
+    concurrently is what actually buys throughput; a single multi-threaded engine scales badly
+    at review depths. Falls back to a serial loop when the pool has one engine.
+    """
+    total = len(boards)
+    if total == 0:
+        return []
+
+    workers = max(1, min(config.SWEEP_WORKERS, config.ENGINE_POOL_SIZE, total))
+    if workers == 1:
+        out: list[_PosEval] = []
+        for board in boards:
+            out.append(_evaluate_position(board, depth=depth))
+            if on_progress is not None:
+                on_progress(len(out))
+        return out
+
+    results: list[_PosEval | None] = [None] * total
+    done = 0
+    done_lock = threading.Lock()
+
+    def _work(index: int) -> None:
+        nonlocal done
+        results[index] = _evaluate_position(boards[index], depth=depth)
+        if on_progress is not None:
+            with done_lock:
+                done += 1
+                current = done
+            on_progress(current)
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        # Consume the futures so an exception in any worker propagates to the caller.
+        for _ in pool.map(_work, range(total)):
+            pass
+
+    return [r for r in results if r is not None]
 
 
 def _pv_to_san(board: chess.Board, pv_uci: list[str], *, max_plies: int = 12) -> list[str]:
@@ -223,10 +271,11 @@ def analyze_game(
     tc_base, tc_increment = tc if tc else (None, 0.0)
 
     # Evaluate every position once: the position before each move, plus the final one. This is
-    # the slow part of the sweep (one fixed-depth engine call per ply ⇒ roughly linear time), so
-    # we report progress here for the web board's progress bar.
-    pos_evals: list[_PosEval] = []
+    # the slow part of the sweep, so we fan the positions out across the engine pool (each
+    # engine is single-threaded; N engines in parallel beat one multi-threaded engine) and
+    # report progress as results land for the web board's progress bar.
     total_positions = len(steps) + 1
+    boards = [before for before, _move in steps] + [final_board]
 
     def _report(done: int) -> None:
         if on_progress is None:
@@ -236,11 +285,7 @@ def analyze_game(
         except Exception:  # pragma: no cover - a broken reporter must never break a review
             pass
 
-    for before, _move in steps:
-        pos_evals.append(_evaluate_position(before, depth=depth))
-        _report(len(pos_evals))
-    pos_evals.append(_evaluate_position(final_board, depth=depth))
-    _report(len(pos_evals))
+    pos_evals = _evaluate_positions(boards, depth=depth, on_progress=_report)
 
     all_my_moves: list[MoveReview] = []
     white_accs: list[float] = []

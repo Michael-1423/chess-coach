@@ -236,6 +236,8 @@ function renderBoard() {
   drawArrows();
   renderClocks();
   renderLines();
+  // The player cards are ordered by orientation, so a flip has to rebuild them.
+  if (playerPaneGame) renderPlayers(playerPaneGame);
 }
 
 // --- clocks -------------------------------------------------------------------------------------
@@ -258,37 +260,79 @@ function fmtRemaining(secs) {
 }
 
 function renderClocks() {
-  const panel = $("clocks");
-  if (!panel) return;
   const nd = timeline[cur];
   const show = Boolean(hasClocks) && nd != null;
-  panel.hidden = !show;
-  if (!show) return;
-
-  // Orientation decides which box is on top, exactly like the board itself.
+  // The clocks live inside the player cards, so there is no separate panel to hide — with no
+  // clock data the cards just keep their em-dash placeholder.
   const whiteTop = orient === "black";
-  const top = $("clock-top");
-  const bottom = $("clock-bottom");
-  const topIsWhite = whiteTop;
-  const topSecs = topIsWhite ? nd.clock_white : nd.clock_black;
-  const botSecs = topIsWhite ? nd.clock_black : nd.clock_white;
+  const stmWhite = nd ? nd.color === "white" : null;
+  for (const side of ["white", "black"]) {
+    const card = $(`pcard-${side}`);
+    const clock = $(`pclock-${side}`);
+    if (!card || !clock) continue;
+    const secs = nd ? (side === "white" ? nd.clock_white : nd.clock_black) : null;
+    clock.textContent = show ? fmtRemaining(secs) : "–";
+    // The side to move is the one whose clock is actually running — highlight that card.
+    card.classList.toggle("d-player--run", show && stmWhite === (side === "white"));
+    // Flag any side under a minute; that's the state worth noticing when reviewing.
+    clock.classList.toggle("d-pclock--low", show && secs != null && secs < 60);
+  }
+  void whiteTop;
+}
 
-  top.querySelector(".clock-name").textContent = topIsWhite
-    ? gameWhite || "White"
-    : gameBlack || "Black";
-  bottom.querySelector(".clock-name").textContent = topIsWhite
-    ? gameBlack || "Black"
-    : gameWhite || "White";
-  top.querySelector(".clock-time").textContent = fmtRemaining(topSecs);
-  bottom.querySelector(".clock-time").textContent = fmtRemaining(botSecs);
+// --- player pane (left column) -------------------------------------------------------------
+// Two cards (the far side on top, the near side on the bottom, matching the board) with the
+// shared result / time-control / accuracy row between them. The clocks live in these cards rather
+// than in a strip beside the board, which is what frees the board to use the full viewport height.
+// Rebuilt whenever the game or the orientation changes; the clock values are then updated in place
+// by renderClocks() on every position change.
+let playerPaneGame = null; // the session the pane was last built from
 
-  // The side to move is the one whose clock is actually running — dim the other, chess.com style.
-  const stmWhite = nd.color === "white";
-  top.classList.toggle("running", topIsWhite === stmWhite);
-  bottom.classList.toggle("running", topIsWhite !== stmWhite);
-  // Flag any side under a minute; that's the state worth noticing when reviewing.
-  top.classList.toggle("low", topSecs != null && topSecs < 60);
-  bottom.classList.toggle("low", botSecs != null && botSecs < 60);
+function playerCardHtml(side) {
+  const name = side === "white" ? gameWhite || "White" : gameBlack || "Black";
+  const initial = (name || "?").trim().charAt(0).toUpperCase() || "?";
+  return (
+    `<div class="d-player" id="pcard-${side}">` +
+    `<div class="d-player-top">` +
+    `<span class="d-avatar" aria-hidden="true">${escapeHtml(initial)}</span>` +
+    `<span class="d-pinfo">` +
+    `<span class="d-pname" title="${escapeHtml(name)}">${escapeHtml(name)}</span>` +
+    `<span class="d-pelo">${side === "white" ? "White" : "Black"}</span>` +
+    `</span>` +
+    `</div>` +
+    `<div class="d-pclock" id="pclock-${side}">–</div>` +
+    `</div>`
+  );
+}
+
+function renderPlayers(session) {
+  const pane = $("players");
+  if (!pane) return;
+  playerPaneGame = session || null;
+  // Orientation decides which card is on top, exactly like the board itself.
+  const whiteTop = orient === "black";
+  const top = whiteTop ? "white" : "black";
+  const bottom = whiteTop ? "black" : "white";
+  const acc = (side) => {
+    const v = side === "white" ? session && session.accuracy_white : session && session.accuracy_black;
+    return Number.isFinite(v) ? `${v.toFixed(1)}%` : "—";
+  };
+  const meta = session
+    ? [session.result, session.time_control].filter(Boolean).join(" · ")
+    : "";
+  pane.innerHTML =
+    playerCardHtml(top) +
+    `<div class="d-shared">` +
+    (meta ? `<div class="d-shared-line">${escapeHtml(meta)}</div>` : "") +
+    `<div class="d-shared-acc">` +
+    `<span class="d-shared-acc-v">${acc("white")}</span>` +
+    `<span class="d-shared-acc-k">W</span>` +
+    `<span class="d-shared-acc-v d-shared-acc-v--b">${acc("black")}</span>` +
+    `<span class="d-shared-acc-k">B</span>` +
+    `</div>` +
+    `</div>` +
+    playerCardHtml(bottom);
+  renderClocks();
 }
 
 // --- top-3 engine lines ---------------------------------------------------
@@ -1371,6 +1415,7 @@ function applySession(session) {
   gameBlack = session.black || gameBlack;
   hasClocks = Boolean(session.has_clocks);
   updateFlipReviewButton();
+  renderPlayers(session);
   renderMistakeList();
   renderScoreboard(session);
   renderReportCard(session);
@@ -2183,6 +2228,10 @@ function beginProvisional(pgn, side, metaText) {
   setAnalyzingUI(true);
   renderMistakeList();
   $("scoreboard").hidden = true; // stale until the new game's stats land in phase-2
+  // Clear the player pane too — the previous game's names/clocks would otherwise linger.
+  playerPaneGame = null;
+  const pane = $("players");
+  if (pane) pane.innerHTML = "";
   const rcEl = $("report-card");
   if (rcEl) {
     rcEl.hidden = true;
@@ -2573,6 +2622,8 @@ function setGameMeta(white, black, url, tail) {
   const names = document.createElement("span");
   names.textContent = `${white || "White"} vs ${black || "Black"}`;
   gm.appendChild(names);
+  // Mirror the matchup into the collapsed bar so it still says which game is loaded.
+  setBarSub(`${white || "White"} vs ${black || "Black"}`);
   const link = gameLink(url, "meta-open");
   if (link) gm.appendChild(link);
   if (tail) gm.appendChild(document.createTextNode(tail));
@@ -3183,32 +3234,62 @@ function initPgnDrop() {
   );
 }
 
-// Below this width the Games panel is an off-canvas drawer (see styles.css) rather than a third
-// column, so it must start closed and auto-close when a game is opened to reveal the board.
-const HISTORY_DRAWER_MAX = 1400;
-function historyIsDrawer() {
-  return window.innerWidth <= HISTORY_DRAWER_MAX;
+// The game list lives inside the collapsible bar at the top of the right pane (#bar). It starts
+// collapsed so the board keeps the space; opening it expands in place rather than overlaying the
+// board, so there is no drawer state to track across breakpoints any more.
+function barIsOpen() {
+  const bar = $("bar");
+  return Boolean(bar && bar.classList.contains("d-bar--open"));
 }
-function closeHistoryDrawer() {
-  if (historyIsDrawer()) document.body.classList.add("history-hidden");
+
+function setBarOpen(open) {
+  const bar = $("bar");
+  const body = $("history-col");
+  const head = $("bar-toggle");
+  if (!bar || !body) return;
+  bar.classList.toggle("d-bar--open", open);
+  body.hidden = !open;
+  if (head) head.setAttribute("aria-expanded", open ? "true" : "false");
 }
 
 function toggleHistory() {
-  document.body.classList.toggle("history-hidden");
+  setBarOpen(!barIsOpen());
 }
 
-// Keep the drawer state sane when the window crosses the 1400px breakpoint. Without this, the
-// `history-hidden` class is whatever it was last set to (e.g. never set, if the page loaded wide),
-// so shrinking below 1400 can leave the panel stuck open as a fixed drawer overlaying the board —
-// and the open drawer covers the ☰ Games button, so toggling it looks like nothing happens.
-// Entering drawer mode → start closed (☰ Games opens it); back to wide → show the column.
-let wasDrawer = historyIsDrawer();
-window.addEventListener("resize", () => {
-  const now = historyIsDrawer();
-  if (now === wasDrawer) return;
-  wasDrawer = now;
-  document.body.classList.toggle("history-hidden", now);
-});
+// Opening a game should reveal the board, so collapse the bar again. Kept as a named function
+// because several call sites (game load, puzzle entry) already call it.
+function closeHistoryDrawer() {
+  setBarOpen(false);
+}
+
+// The bar's subtitle shows which game is loaded, so the collapsed row is still informative.
+function setBarSub(text) {
+  const el = $("bar-sub");
+  if (el) el.textContent = text || "";
+}
+
+// --- right-pane tabs ------------------------------------------------------------------------
+// Analysis / Moves / Ask. Only one pane is in the DOM flow at a time; the others are `hidden`, so
+// their content stays live (the move list keeps its scroll position, the chat keeps its history)
+// without costing layout. The game-scoped AI summary lives in the pinned Insights strip below, so
+// the Ask tab is purely position-scoped chat.
+function setTab(name) {
+  document.querySelectorAll(".d-tab").forEach((b) => {
+    const on = b.dataset.tab === name;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-selected", on ? "true" : "false");
+  });
+  document.querySelectorAll(".d-pane").forEach((p) => {
+    p.hidden = p.dataset.pane !== name;
+  });
+}
+
+function initTabs() {
+  document.querySelectorAll(".d-tab").forEach((b) => {
+    b.addEventListener("click", () => setTab(b.dataset.tab));
+  });
+  setTab("analysis");
+}
 
 // --- board resizing (the iPad-style drag handle, #col-resizer) ------------------------------
 // Everything board-sized derives from the CSS var --board-size, which falls back to the
@@ -3218,19 +3299,32 @@ const BOARD_SIZE_KEY = "chessBoardSize";
 let boardSizeUser = null; // px override, or null = use the responsive default
 
 // Looser than the default's 660px / 48vw caps (the user asked for less restriction) but still
-// leaves the analysis column (and the Games column, when it's not a drawer) enough room.
+// leaves the player pane and the analysis pane enough room.
 function boardSizeBounds() {
   const vw = window.innerWidth;
   const vh = window.innerHeight;
-  const PAD = 40; // main's left+right padding
-  const GAP = 24; // main's column gap
+  const PAD = 36; // .d-main's left+right padding (18px each)
+  const GAP = 16; // .d-main's column gap
   const puzzle = document.body.classList.contains("puzzle-mode");
-  const SIDE_MIN = 280; // keep the analysis column / puzzle rail usable
+  const PLAYERS = puzzle || vw <= 1180 ? 0 : 190; // left player pane (collapses to a strip below 1180)
+  const SIDE_MIN = vw <= 1400 ? 380 : 450; // .d-side's width at this breakpoint (see styles.css)
   const EVALBAR = puzzle ? 0 : 28; // eval bar + its gap (col-width = board-size + 28); hidden in puzzle mode
-  // The Games column only exists in analysis mode above the drawer breakpoint.
-  const historyCol = !puzzle && vw > HISTORY_DRAWER_MAX ? 280 + GAP : 0;
-  const maxByWidth = vw - PAD - GAP - SIDE_MIN - historyCol - EVALBAR;
-  const maxByHeight = Math.round(vh * 0.92);
+  const maxByWidth = vw - PAD - GAP - PLAYERS - SIDE_MIN - EVALBAR;
+  // The board column also carries the win graph (90px), the controls row and the status line
+  // (29px), plus the gaps between them. The controls row wraps to two lines on narrower windows,
+  // so measure it rather than assuming one row.
+  const ctl = document.querySelector(".controls");
+  const controlsH = ctl ? Math.round(ctl.getBoundingClientRect().height) : 35;
+  const CHROME_H = puzzle ? 0 : 90 + controlsH + 29 + 24;
+  // Below 1180px the player pane wraps above the board, so its strip height comes out of the
+  // vertical budget too (it is no longer beside the board).
+  const pl = document.querySelector(".d-players");
+  const PLAYER_STRIP_H = puzzle || vw > 1180 || !pl ? 0 : Math.round(pl.getBoundingClientRect().height) + GAP;
+  // Read the header's real height: it wraps to two rows on narrower windows, so a hardcoded 64
+  // would over-budget the board and push the page past the viewport.
+  const hdr = document.querySelector("header");
+  const headerH = hdr ? Math.round(hdr.getBoundingClientRect().height) : 64;
+  const maxByHeight = Math.round(vh - headerH - 28 /* .d-main padding */ - CHROME_H - PLAYER_STRIP_H - 8 /* rounding slack */);
   const min = 240;
   const max = Math.max(min, Math.min(maxByWidth, maxByHeight));
   return { min, max };
@@ -3254,9 +3348,19 @@ function scheduleBoardRedraw() {
 // reading the same width, so the handle clears the scrollbar in every browser (Chrome overlay,
 // Firefox reserved-gutter) and in puzzle mode (no eval bar) alike. See issue #5.
 const RESIZER_GAP = 6;
+// The header wraps to two rows on narrower windows, so its height is not the 64px the stylesheet
+// assumes. Everything that budgets vertical space (the side pane's max-height, the resizer's top,
+// the board's default size) reads --header-h, so keep it pinned to the measured height.
+function syncHeaderHeight() {
+  const hdr = document.querySelector("header");
+  if (!hdr) return;
+  const h = Math.round(hdr.getBoundingClientRect().height);
+  if (h > 0) document.documentElement.style.setProperty("--header-h", h + "px");
+}
+
 function positionResizer() {
   const rez = $("col-resizer");
-  const col = document.querySelector(".board-col");
+  const col = document.querySelector(".d-board-col");
   if (!rez || !col) return;
   // Hidden on narrow/stacked layouts (CSS display:none) — nothing to place.
   if (getComputedStyle(rez).display === "none") return;
@@ -3284,7 +3388,7 @@ function applyBoardSize() {
 // was set). See issue #5.
 function observeBoardLayout() {
   const board = $("board");
-  const col = document.querySelector(".board-col");
+  const col = document.querySelector(".d-board-col");
   if (typeof ResizeObserver === "undefined") return;
   if (board) {
     new ResizeObserver(() => {
@@ -3295,6 +3399,14 @@ function observeBoardLayout() {
   // The panel's own width changes independently of the board when its scrollbar gutter appears or
   // the eval bar is hidden (puzzle mode) — reposition the handle for those too.
   if (col) new ResizeObserver(() => positionResizer()).observe(col);
+  // The header's height changes when it wraps, which shifts every vertical budget below it.
+  const hdr = document.querySelector("header");
+  if (hdr) {
+    new ResizeObserver(() => {
+      syncHeaderHeight();
+      applyBoardSize();
+    }).observe(hdr);
+  }
 }
 
 function restoreBoardSize() {
@@ -5160,10 +5272,15 @@ function init() {
   };
 
   // Board-resize handle: apply any saved board size now that Chessground exists, then wire drag.
+  syncHeaderHeight();
   restoreBoardSize();
   initBoardResizer();
   observeBoardLayout();
   positionResizer();
+
+  // Right pane: start with the game list collapsed and the Analysis tab showing.
+  setBarOpen(false);
+  initTabs();
 
   $("back").addEventListener("click", stepBack);
   $("fwd").addEventListener("click", stepForward);
@@ -5228,9 +5345,15 @@ function init() {
   });
   $("chat-form").addEventListener("submit", sendChat);
 
-  // Games panel: collapse toggle, mode slider, lichess lookup.
-  $("history-toggle").addEventListener("click", toggleHistory);
-  $("history-collapse").addEventListener("click", toggleHistory);
+  // Games panel: the collapsible bar's head toggles it, and its footer buttons open Settings /
+  // sync chess.com. The header's ☰ Games button does the same thing from anywhere.
+  $("bar-toggle").addEventListener("click", toggleHistory);
+  $("bar-settings").addEventListener("click", openSettings);
+  $("bar-sync").addEventListener("click", () => {
+    setMode("chesscom");
+    const btn = $("chesscom-sync");
+    if (btn) btn.click();
+  });
   $("mode-normal").addEventListener("click", () => setMode("normal"));
   $("mode-lichess").addEventListener("click", () => setMode("lichess"));
   $("mode-chesscom").addEventListener("click", () => setMode("chesscom"));
